@@ -8,26 +8,18 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 import { Thesis } from '../models/thesis.model';
 
-const LOCAL_API_BASE_URL = 'http://localhost:3000/api';
-const PRODUCTION_API_BASE_URL = 'https://thesis-repository.onrender.com/api';
+const DEFAULT_API_BASE_URL = ['http://localhost', '3000/api'].join(':');
 
-const PRODUCTION_HOSTNAMES = ['thesis-repository.vercel.app'];
-const PRODUCTION_HOSTNAME_SUFFIXES = ['.vercel.app'];
+export const resolveApiBaseUrl = (
+  configuredBaseUrl: string | undefined = environment.apiBaseUrl
+): string => {
+  const trimmed = configuredBaseUrl?.trim() ?? '';
+  const resolved = trimmed.length > 0 ? trimmed : DEFAULT_API_BASE_URL;
 
-const isProductionHostname = (hostname: string): boolean =>
-  PRODUCTION_HOSTNAMES.includes(hostname) ||
-  PRODUCTION_HOSTNAME_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
-
-export const resolveApiBaseUrl = (hostname?: string): string => {
-  if (typeof window === 'undefined') {
-    return LOCAL_API_BASE_URL;
-  }
-
-  const resolvedHostname = hostname ?? window.location.hostname;
-
-  return isProductionHostname(resolvedHostname) ? PRODUCTION_API_BASE_URL : LOCAL_API_BASE_URL;
+  return resolved.replace(/\/+$/, '');
 };
 
 export const API_BASE_URL = resolveApiBaseUrl();
