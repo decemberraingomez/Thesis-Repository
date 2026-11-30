@@ -155,7 +155,6 @@ export class ThesesList implements OnInit {
     this.category.set('');
     this.status.set('');
     this.syncUrl(true);
-    this.searchInput.next('');
     this.loadTheses();
   }
 
