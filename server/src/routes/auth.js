@@ -6,6 +6,7 @@
 
 const crypto = require('crypto');
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const { AdminUser } = require('../../../backend/dist/models/AdminUser.js');
 const { createAuthToken } = require('../auth/token');
 const { hashPassword, verifyPassword } = require('../auth/password');
@@ -24,6 +25,26 @@ const DUMMY_PASSWORD_SALT = '00000000000000000000000000000000';
 const DUMMY_PASSWORD_HASH = crypto
   .scryptSync('thesis-repository-timing-dummy-password', DUMMY_PASSWORD_SALT, 64)
   .toString('hex');
+
+const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const DEFAULT_LOGIN_RATE_LIMIT_MAX = 10;
+const LOGIN_RATE_LIMIT_MESSAGE = 'Too many login attempts. Please try again later.';
+
+const resolveLoginRateLimitMax = () => {
+  const configured = Number(process.env.LOGIN_RATE_LIMIT_MAX);
+
+  return Number.isInteger(configured) && configured > 0
+    ? configured
+    : DEFAULT_LOGIN_RATE_LIMIT_MAX;
+};
+
+const loginLimiter = rateLimit({
+  windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
+  max: resolveLoginRateLimitMax(),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: LOGIN_RATE_LIMIT_MESSAGE },
+});
 
 const readIdentifier = (body) => {
   if (typeof body !== 'object' || body === null) {
@@ -44,7 +65,7 @@ const toAuthUser = (admin) => ({
   role: admin.role,
 });
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', loginLimiter, async (req, res, next) => {
   try {
     const identifier = readIdentifier(req.body);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
