@@ -30,9 +30,12 @@ export class ThesisDetail implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly authService = inject(AuthService);
   private redirectTimer: number | null = null;
+  private isDestroyed = false;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+
       if (this.redirectTimer !== null) {
         window.clearTimeout(this.redirectTimer);
         this.redirectTimer = null;
@@ -135,11 +138,25 @@ export class ThesisDetail implements OnInit {
 
     this.thesisService.deleteThesis(record._id).subscribe({
       next: () => {
+        if (this.isDestroyed) {
+          return;
+        }
+
         this.deleting.set(false);
         this.deleteDialogOpen.set(false);
         this.successMessage.set('Thesis deleted successfully. Returning to the repository...');
+
+        if (this.redirectTimer !== null) {
+          window.clearTimeout(this.redirectTimer);
+        }
+
         this.redirectTimer = window.setTimeout(() => {
           this.redirectTimer = null;
+
+          if (this.isDestroyed) {
+            return;
+          }
+
           void this.router.navigate(['/theses']);
         }, 900);
       },
