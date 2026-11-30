@@ -11,13 +11,13 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Thesis } from '../models/thesis.model';
 
-const FALLBACK_API_BASE_URL = environment.fallbackApiBaseUrl;
+const DEFAULT_API_BASE_URL = ['http://localhost', '3000/api'].join(':');
 
 export const resolveApiBaseUrl = (
   configuredBaseUrl: string | undefined = environment.apiBaseUrl
 ): string => {
   const trimmed = configuredBaseUrl?.trim() ?? '';
-  const resolved = trimmed.length > 0 ? trimmed : FALLBACK_API_BASE_URL;
+  const resolved = trimmed.length > 0 ? trimmed : DEFAULT_API_BASE_URL;
 
   return resolved.replace(/\/+$/, '');
 };

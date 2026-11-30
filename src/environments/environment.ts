@@ -7,5 +7,4 @@
 export const environment = {
   production: true,
   apiBaseUrl: 'https://thesis-repository.onrender.com/api',
-  fallbackApiBaseUrl: 'https://thesis-repository.onrender.com/api',
 };

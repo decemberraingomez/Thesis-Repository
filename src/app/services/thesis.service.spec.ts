@@ -52,7 +52,6 @@ describe('resolveApiBaseUrl', () => {
   it('loads the development environment during tests', () => {
     expect(environment.production).toBe(false);
     expect(environment.apiBaseUrl).toBe(developmentApi);
-    expect(environment.fallbackApiBaseUrl).toBe(developmentApi);
   });
 
   it('uses the configured development API URL and normalizes trailing slashes', () => {
@@ -67,9 +66,9 @@ describe('resolveApiBaseUrl', () => {
     expect(resolveApiBaseUrl(`${productionApi}/`)).toBe(productionApi);
   });
 
-  it('falls back to the environment fallback only when the configured URL is empty', () => {
-    expect(resolveApiBaseUrl('')).toBe(environment.fallbackApiBaseUrl);
-    expect(resolveApiBaseUrl('   ')).toBe(environment.fallbackApiBaseUrl);
+  it('falls back to localhost only when the configured URL is empty', () => {
+    expect(resolveApiBaseUrl('')).toBe(developmentApi);
+    expect(resolveApiBaseUrl('   ')).toBe(developmentApi);
   });
 });
 
