@@ -1,6 +1,7 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 15, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
@@ -81,9 +82,16 @@
 
 .stats {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 64px;
   padding: 56px 24px;
+}
+
+.stats__message {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
 }
 
 .stat {

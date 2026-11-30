@@ -1,6 +1,7 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 19, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
@@ -131,6 +132,22 @@ router.get('/', async (req, res, next) => {
       .collation({ locale: 'en', strength: 1 })
       .sort(resolveSort(sort));
     return res.status(200).json(theses);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/summary', async (req, res, next) => {
+  try {
+    const groups = await Thesis.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]);
+    const countByStatus = new Map(groups.map((group) => [group._id, group.count]));
+    const statuses = THESIS_STATUSES.map((status) => ({
+      status,
+      count: countByStatus.get(status) ?? 0,
+    }));
+    const total = statuses.reduce((sum, item) => sum + item.count, 0);
+
+    return res.status(200).json({ total, statuses });
   } catch (error) {
     return next(error);
   }

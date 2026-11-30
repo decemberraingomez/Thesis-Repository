@@ -1,6 +1,7 @@
 <!--
   Author: Jezreel M. Onos
-  Date: November 19, 2026
+  Co-author: December Rain Gomez
+  Date: November 30, 2026
   Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
 -->
 
@@ -48,18 +49,22 @@
     </article>
   </section>
 
-  <section class="container stats">
-    <div class="stat">
-      <span class="stat__value">0</span>
-      <span class="stat__label">Records</span>
-    </div>
-    <div class="stat">
-      <span class="stat__value">0</span>
-      <span class="stat__label">Topics</span>
-    </div>
-    <div class="stat">
-      <span class="stat__value">0</span>
-      <span class="stat__label">Institutions</span>
-    </div>
+  <section class="container stats" aria-label="Thesis status summary">
+    @if (summary(); as summary) {
+      <div class="stat">
+        <span class="stat__value">{{ summary.total }}</span>
+        <span class="stat__label">Records</span>
+      </div>
+      @for (item of summary.statuses; track item.status) {
+        <div class="stat">
+          <span class="stat__value">{{ item.count }}</span>
+          <span class="stat__label">{{ item.status }}</span>
+        </div>
+      }
+    } @else if (summaryError()) {
+      <p class="stats__message">{{ summaryError() }}</p>
+    } @else {
+      <p class="stats__message">Loading the status summary...</p>
+    }
   </section>
 </main>

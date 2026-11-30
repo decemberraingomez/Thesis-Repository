@@ -1,6 +1,7 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 25, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
@@ -47,6 +48,16 @@ export interface ApiErrorBody {
   errors?: string[];
 }
 
+export interface ThesisStatusCount {
+  status: Thesis['status'];
+  count: number;
+}
+
+export interface ThesisStatusSummary {
+  total: number;
+  statuses: ThesisStatusCount[];
+}
+
 export type ThesisSort = 'newest' | 'oldest' | 'title' | 'year';
 
 export interface ThesisQuery {
@@ -90,6 +101,10 @@ export class ThesisService {
     }
 
     return params;
+  }
+
+  getStatusSummary(): Observable<ThesisStatusSummary> {
+    return this.http.get<ThesisStatusSummary>(`${this.baseUrl}/summary`);
   }
 
   getThesis(id: string): Observable<Thesis> {
