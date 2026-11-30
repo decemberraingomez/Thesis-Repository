@@ -12,6 +12,7 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const { seedBootstrapAdmin } = require('./auth/bootstrapAdmin');
 const { assertAuthSecret } = require('./auth/token');
+const { errorHandler } = require('./middleware/errorHandler');
 const authRoutes = require('./routes/auth');
 const thesisRoutes = require('./routes/theses');
 
@@ -33,21 +34,7 @@ app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });
 });
 
-app.use((error, req, res, next) => {
-  if (error.type === 'entity.parse.failed') {
-    res.status(400).json({ message: 'Request body must be valid JSON' });
-    return;
-  }
-
-  if (error.name === 'ValidationError' || error.name === 'CastError') {
-    const details = Object.values(error.errors || {}).map((item) => item.message);
-    res.status(400).json({ message: 'Validation failed', errors: details });
-    return;
-  }
-
-  console.error('Unhandled API error:', error.message);
-  res.status(500).json({ message: 'Internal server error' });
-});
+app.use(errorHandler);
 
 const startServer = async () => {
   try {
