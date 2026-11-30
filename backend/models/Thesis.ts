@@ -30,6 +30,30 @@ export const THESIS_STATUSES: ThesisStatus[] = [
   'Archived',
 ];
 
+const normalizeWhitespace = (value: unknown): string =>
+  String(value ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+export const buildDuplicateKey = (source: {
+  title?: unknown;
+  authors?: unknown;
+  year?: unknown;
+}): string => {
+  const title = normalizeWhitespace(source.title);
+  const authors = Array.isArray(source.authors)
+    ? source.authors
+        .map((author) => normalizeWhitespace(author))
+        .filter((author) => author.length > 0)
+        .sort()
+        .join('|')
+    : '';
+  const year = Number(source.year);
+
+  return `${title}::${authors}::${year}`;
+};
+
 export interface IThesis extends Document {
   title: string;
   abstract: string;
@@ -39,6 +63,7 @@ export interface IThesis extends Document {
   category: ThesisCategory;
   status: ThesisStatus;
   defenseDate: Date;
+  duplicateKey?: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -75,6 +100,11 @@ const thesisSchema = new Schema<IThesis>(
       min: [2000, 'Year must be 2000 or later'],
       max: [new Date().getFullYear() + 1, 'Year cannot be in the future'],
     },
+    duplicateKey: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     category: {
       type: String,
       required: [true, 'Category is required'],
@@ -101,5 +131,9 @@ const thesisSchema = new Schema<IThesis>(
     timestamps: true,
   }
 );
+
+thesisSchema.pre('validate', function () {
+  this.duplicateKey = buildDuplicateKey(this);
+});
 
 export const Thesis = model<IThesis>('Thesis', thesisSchema);

@@ -11,6 +11,7 @@ const {
   Thesis,
   THESIS_CATEGORIES,
   THESIS_STATUSES,
+  buildDuplicateKey,
 } = require('../../../backend/dist/models/Thesis.js');
 const { requireAdmin } = require('../middleware/requireAdmin');
 
@@ -19,6 +20,26 @@ const router = express.Router();
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
+
+const hasField = (payload, field) => Object.prototype.hasOwnProperty.call(payload, field);
+
+const DUPLICATE_THESIS_MESSAGE =
+  'A duplicate thesis record with the same title, authors, and year already exists.';
+
+const sendDuplicateConflict = (res) =>
+  res.status(409).json({ message: DUPLICATE_THESIS_MESSAGE, field: 'title' });
+
+const isDuplicateKeyError = (error) => Boolean(error && error.code === 11000);
+
+const findDuplicateThesis = (duplicateKey, excludeId) => {
+  const filter = { duplicateKey };
+
+  if (excludeId) {
+    filter._id = { $ne: excludeId };
+  }
+
+  return Thesis.findOne(filter).select('_id').exec();
+};
 
 const isValidYear = (value) => {
   const currentYear = new Date().getFullYear();
@@ -161,9 +182,20 @@ router.post('/', requireAdmin, async (req, res, next) => {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.create(req.body);
+    const duplicateKey = buildDuplicateKey(req.body);
+    const duplicate = await findDuplicateThesis(duplicateKey);
+
+    if (duplicate) {
+      return sendDuplicateConflict(res);
+    }
+
+    const thesis = await Thesis.create({ ...req.body, duplicateKey });
     return res.status(201).json(thesis);
   } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return sendDuplicateConflict(res);
+    }
+
     return next(error);
   }
 });
@@ -198,10 +230,31 @@ const updateThesis = async (req, res, next) => {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
+    const existing = await Thesis.findById(req.params.id);
+
+    if (!existing) {
+      return sendNotFound(res);
+    }
+
+    const duplicateKey = buildDuplicateKey({
+      title: hasField(req.body, 'title') ? req.body.title : existing.title,
+      authors: hasField(req.body, 'authors') ? req.body.authors : existing.authors,
+      year: hasField(req.body, 'year') ? req.body.year : existing.year,
     });
+    const duplicate = await findDuplicateThesis(duplicateKey, req.params.id);
+
+    if (duplicate) {
+      return sendDuplicateConflict(res);
+    }
+
+    const thesis = await Thesis.findByIdAndUpdate(
+      req.params.id,
+      { ...req.body, duplicateKey },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
 
     if (!thesis) {
       return sendNotFound(res);
@@ -209,6 +262,10 @@ const updateThesis = async (req, res, next) => {
 
     return res.status(200).json(thesis);
   } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return sendDuplicateConflict(res);
+    }
+
     return next(error);
   }
 };

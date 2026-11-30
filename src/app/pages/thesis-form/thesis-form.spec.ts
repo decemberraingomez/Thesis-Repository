@@ -143,6 +143,29 @@ describe('ThesisForm', () => {
     http.verify();
   });
 
+  it('shows the duplicate conflict message from a 409 API response', () => {
+    const duplicateMessage =
+      'A duplicate thesis record with the same title, authors, and year already exists.';
+    const { component, http, fixture } = createComponent(null);
+    fillValidForm(component);
+
+    (component as unknown as ThesisFormTestApi).onSubmit();
+
+    const request = http.expectOne('http://localhost:3000/api/theses');
+    request.flush(
+      { message: duplicateMessage, field: 'title' },
+      { status: 409, statusText: 'Conflict' }
+    );
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.alert--error')?.textContent).toContain(duplicateMessage);
+    expect((component as unknown as ThesisFormTestApi).submitting()).toBe(false);
+
+    http.verify();
+    fixture.destroy();
+  });
+
   it('does not redirect when the component is destroyed while a save is in flight', () => {
     const { component, http, fixture } = createComponent(null);
     const router = TestBed.inject(Router);

@@ -10,6 +10,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const { Thesis, buildDuplicateKey } = require('../../backend/dist/models/Thesis.js');
 const { seedBootstrapAdmin } = require('./auth/bootstrapAdmin');
 const { assertAuthSecret } = require('./auth/token');
 const { errorHandler } = require('./middleware/errorHandler');
@@ -36,12 +37,47 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
+const backfillThesisDuplicateKeys = async () => {
+  const missing = await Thesis.find({
+    $or: [{ duplicateKey: { $exists: false } }, { duplicateKey: null }, { duplicateKey: '' }],
+  }).select('_id title authors year');
+  let updated = 0;
+
+  for (const thesis of missing) {
+    try {
+      const duplicateKey = buildDuplicateKey(thesis);
+      const conflict = await Thesis.exists({ duplicateKey, _id: { $ne: thesis._id } });
+
+      if (conflict) {
+        continue;
+      }
+
+      await Thesis.updateOne({ _id: thesis._id }, { $set: { duplicateKey } });
+      updated += 1;
+    } catch (error) {
+      console.warn('Skipping duplicate-key backfill for one thesis:', error.message);
+    }
+  }
+
+  if (updated > 0) {
+    console.log(`Backfilled duplicate keys for ${updated} theses`);
+  }
+};
+
 const startServer = async () => {
   try {
     assertAuthSecret();
 
     await mongoose.connect(process.env.MONGODB_URI);
     console.log('Connected to MongoDB');
+
+    try {
+      await backfillThesisDuplicateKeys();
+      await Thesis.syncIndexes();
+      console.log('Thesis indexes synchronized');
+    } catch (error) {
+      console.warn('Thesis index sync skipped:', error.message);
+    }
 
     const bootstrap = await seedBootstrapAdmin();
 
