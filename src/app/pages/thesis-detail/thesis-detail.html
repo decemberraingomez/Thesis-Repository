@@ -1,6 +1,7 @@
 <!--
   Author: Jezreel M. Onos
-  Date: November 19, 2026
+  Co-author: December Rain Gomez
+  Date: November 30, 2026
   Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
 -->
 
@@ -37,6 +38,9 @@
             >
               {{ record.status }}
             </span>
+            @if (record.status === 'Under Review') {
+              <span class="badge badge--review">Needs review</span>
+            }
           </div>
           <h1 class="detail__title">{{ record.title }}</h1>
           <p class="detail__meta">

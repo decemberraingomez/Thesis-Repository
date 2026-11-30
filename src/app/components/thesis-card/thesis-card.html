@@ -1,6 +1,7 @@
 <!--
   Author: Andrada, Jim Magnus C.
-  Date: November 25, 2026
+  Co-author: December Rain Gomez
+  Date: November 30, 2026
   Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
 -->
 
@@ -9,6 +10,9 @@
     <div class="card__badges">
       <span class="badge">{{ thesis().category }}</span>
       <span class="badge badge--status">{{ thesis().status }}</span>
+      @if (needsReview()) {
+        <span class="badge badge--review">Needs review</span>
+      }
       <span class="badge">{{ thesis().year }}</span>
     </div>
 
