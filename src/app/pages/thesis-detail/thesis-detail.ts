@@ -1,10 +1,11 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 19, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 import { Thesis } from '../../models/thesis.model';
@@ -26,7 +27,18 @@ export class ThesisDetail implements OnInit {
   private readonly router = inject(Router);
   private readonly thesisService = inject(ThesisService);
   private readonly referenceService = inject(ExternalReferenceService);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly authService = inject(AuthService);
+  private redirectTimer: number | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.redirectTimer !== null) {
+        window.clearTimeout(this.redirectTimer);
+        this.redirectTimer = null;
+      }
+    });
+  }
 
   protected readonly thesis = signal<Thesis | null>(null);
   protected readonly loading = signal(true);
@@ -126,7 +138,8 @@ export class ThesisDetail implements OnInit {
         this.deleting.set(false);
         this.deleteDialogOpen.set(false);
         this.successMessage.set('Thesis deleted successfully. Returning to the repository...');
-        window.setTimeout(() => {
+        this.redirectTimer = window.setTimeout(() => {
+          this.redirectTimer = null;
           void this.router.navigate(['/theses']);
         }, 900);
       },
