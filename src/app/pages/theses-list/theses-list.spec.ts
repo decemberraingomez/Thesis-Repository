@@ -7,7 +7,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
 import { Thesis } from '../../models/thesis.model';
 import { AUTH_TOKEN_STORAGE_KEY, AUTH_USER_STORAGE_KEY } from '../../services/auth.service';
 import { API_BASE_URL } from '../../services/thesis.service';
@@ -40,11 +42,26 @@ const sampleThesis: Thesis = {
   defenseDate: '2026-05-15T00:00:00.000Z',
 };
 
-const configure = (): void => {
+const configure = (initialQueryParams: Record<string, string> = {}) => {
+  const queryParamMap = convertToParamMap(initialQueryParams);
+
   TestBed.configureTestingModule({
     imports: [ThesesList],
-    providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: { queryParamMap },
+          queryParamMap: of(queryParamMap),
+        },
+      },
+    ],
   });
+
+  return vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 };
 
 describe('ThesesList', () => {
@@ -151,6 +168,119 @@ describe('ThesesList', () => {
     http
       .expectOne((req) => req.url === `${API_BASE_URL}/theses` && req.params.get('status') !== null)
       .flush([sampleThesis]);
+
+    http.verify();
+  });
+
+  it('sends the selected year to the API and omits it for All years', () => {
+    const navigateSpy = configure();
+
+    const fixture = TestBed.createComponent(ThesesList);
+    const http = TestBed.inject(HttpTestingController);
+
+    fixture.detectChanges();
+    http.expectOne(`${API_BASE_URL}/theses?sort=newest`).flush([sampleThesis]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const yearSelect = host.querySelector<HTMLSelectElement>('select#year');
+    expect(yearSelect).not.toBeNull();
+
+    yearSelect!.value = '2025';
+    yearSelect!.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const filtered = http.expectOne(`${API_BASE_URL}/theses?year=2025&sort=newest`);
+    expect(filtered.request.method).toBe('GET');
+    expect(filtered.request.params.get('year')).toBe('2025');
+    filtered.flush([sampleThesis]);
+    fixture.detectChanges();
+
+    expect(navigateSpy).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({ year: '2025' }),
+      })
+    );
+
+    yearSelect!.value = '';
+    yearSelect!.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const unfiltered = http.expectOne(`${API_BASE_URL}/theses?sort=newest`);
+    expect(unfiltered.request.params.has('year')).toBe(false);
+    unfiltered.flush([sampleThesis]);
+
+    http.verify();
+  });
+
+  it('resets the year filter when clearing filters', () => {
+    configure();
+
+    const fixture = TestBed.createComponent(ThesesList);
+    const http = TestBed.inject(HttpTestingController);
+
+    fixture.detectChanges();
+    http.expectOne(`${API_BASE_URL}/theses?sort=newest`).flush([sampleThesis]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const yearSelect = host.querySelector<HTMLSelectElement>('select#year')!;
+
+    yearSelect.value = '2025';
+    yearSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http.expectOne(`${API_BASE_URL}/theses?year=2025&sort=newest`).flush([sampleThesis]);
+    fixture.detectChanges();
+
+    const clearButton = host.querySelector<HTMLButtonElement>('.results__clear');
+    expect(clearButton).not.toBeNull();
+    clearButton!.click();
+    fixture.detectChanges();
+
+    const reset = http.expectOne(`${API_BASE_URL}/theses?sort=newest`);
+    expect(reset.request.params.has('year')).toBe(false);
+    reset.flush([sampleThesis]);
+    fixture.detectChanges();
+
+    expect(yearSelect.value).toBe('');
+    http.verify();
+  });
+
+  it('applies a valid year from the URL on initial load', () => {
+    configure({ year: '2025' });
+
+    const fixture = TestBed.createComponent(ThesesList);
+    const http = TestBed.inject(HttpTestingController);
+
+    fixture.detectChanges();
+
+    const request = http.expectOne(`${API_BASE_URL}/theses?year=2025&sort=newest`);
+    expect(request.request.params.get('year')).toBe('2025');
+    request.flush([sampleThesis]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector<HTMLSelectElement>('select#year')?.value).toBe('2025');
+
+    http.verify();
+  });
+
+  it('ignores an invalid year from the URL on initial load', () => {
+    configure({ year: 'abc' });
+
+    const fixture = TestBed.createComponent(ThesesList);
+    const http = TestBed.inject(HttpTestingController);
+
+    fixture.detectChanges();
+
+    const request = http.expectOne(`${API_BASE_URL}/theses?sort=newest`);
+    expect(request.request.params.has('year')).toBe(false);
+    request.flush([sampleThesis]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector<HTMLSelectElement>('select#year')?.value).toBe('');
 
     http.verify();
   });
