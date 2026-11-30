@@ -1,6 +1,7 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 18, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
@@ -8,7 +9,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Thesis } from '../models/thesis.model';
-import { API_BASE_URL, resolveApiBaseUrl, ThesisInput, ThesisService } from './thesis.service';
+import {
+  API_BASE_URL,
+  resolveApiBaseUrl,
+  ThesisInput,
+  ThesisService,
+  ThesisStatusSummary,
+} from './thesis.service';
 
 const sampleThesis: Thesis = {
   _id: '65f1d1f1f1f1f1f1f1f1f1f1',
@@ -157,6 +164,29 @@ describe('ThesisService', () => {
     request.flush({ message: 'Thesis deleted' }, { status: 200, statusText: 'OK' });
 
     expect(completed).toBe(true);
+  });
+
+  it('fetches the status summary from GET /api/theses/summary', () => {
+    const summary: ThesisStatusSummary = {
+      total: 3,
+      statuses: [
+        { status: 'Under Review', count: 1 },
+        { status: 'Approved', count: 2 },
+        { status: 'Published', count: 0 },
+        { status: 'Archived', count: 0 },
+      ],
+    };
+    let result: ThesisStatusSummary | null = null;
+
+    service.getStatusSummary().subscribe((data) => {
+      result = data;
+    });
+
+    const request = httpTesting.expectOne(`${API_BASE_URL}/theses/summary`);
+    expect(request.request.method).toBe('GET');
+    request.flush(summary);
+
+    expect(result).toEqual(summary);
   });
 
   it('formats API validation errors for display', () => {
