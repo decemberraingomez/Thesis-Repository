@@ -1,6 +1,7 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 19, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
@@ -40,6 +41,43 @@ const sampleThesis: Thesis = {
   category: 'Artificial Intelligence',
   status: 'Archived',
   defenseDate: '2025-04-18T00:00:00.000Z',
+};
+
+const startDelete = () => {
+  TestBed.configureTestingModule({
+    imports: [ThesisDetail],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            paramMap: convertToParamMap({ id: sampleThesis._id as string }),
+          },
+        },
+      },
+    ],
+  });
+
+  const fixture = TestBed.createComponent(ThesisDetail);
+  const http = TestBed.inject(HttpTestingController);
+  const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+  fixture.detectChanges();
+  http.expectOne(`http://localhost:3000/api/theses/${sampleThesis._id}`).flush(sampleThesis);
+  fixture.detectChanges();
+
+  const host = fixture.nativeElement as HTMLElement;
+  host.querySelector<HTMLButtonElement>('.action-stack .btn--danger')?.click();
+  fixture.detectChanges();
+  host.querySelectorAll<HTMLButtonElement>('.dialog__button')[1].click();
+  fixture.detectChanges();
+
+  const deleteRequest = http.expectOne(`http://localhost:3000/api/theses/${sampleThesis._id}`);
+
+  return { fixture, http, navigateSpy, deleteRequest };
 };
 
 describe('ThesisDetail', () => {
@@ -114,6 +152,29 @@ describe('ThesisDetail', () => {
     vi.runAllTimers();
     expect(navigateSpy).toHaveBeenCalledWith(['/theses']);
 
+    http.verify();
+  });
+
+  it('cancels the redirect when the page is left before the timer fires', () => {
+    const { fixture, http, navigateSpy, deleteRequest } = startDelete();
+
+    deleteRequest.flush({ message: 'Thesis deleted' }, { status: 200, statusText: 'OK' });
+    fixture.detectChanges();
+    fixture.destroy();
+    vi.runAllTimers();
+
+    expect(navigateSpy).not.toHaveBeenCalled();
+    http.verify();
+  });
+
+  it('does not redirect when the page is left while the delete is in flight', () => {
+    const { fixture, http, navigateSpy, deleteRequest } = startDelete();
+
+    fixture.destroy();
+    deleteRequest.flush({ message: 'Thesis deleted' }, { status: 200, statusText: 'OK' });
+    vi.runAllTimers();
+
+    expect(navigateSpy).not.toHaveBeenCalled();
     http.verify();
   });
 });
