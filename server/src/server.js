@@ -10,9 +10,11 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const { Thesis, buildDuplicateKey } = require('../../backend/dist/models/Thesis.js');
 const { seedBootstrapAdmin } = require('./auth/bootstrapAdmin');
 const { assertAuthSecret } = require('./auth/token');
 const { errorHandler } = require('./middleware/errorHandler');
+const { initializeThesisIndexes } = require('./models/thesisIndexes');
 const authRoutes = require('./routes/auth');
 const thesisRoutes = require('./routes/theses');
 
@@ -42,6 +44,12 @@ const startServer = async () => {
 
     await mongoose.connect(process.env.MONGODB_URI);
     console.log('Connected to MongoDB');
+
+    try {
+      await initializeThesisIndexes({ Thesis, buildDuplicateKey });
+    } catch (error) {
+      console.warn('Thesis index initialization skipped:', error.message);
+    }
 
     const bootstrap = await seedBootstrapAdmin();
 
