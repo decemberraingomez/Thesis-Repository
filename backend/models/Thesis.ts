@@ -36,6 +36,8 @@ export interface IThesis extends Document {
   authors: string[];
   adviser: string;
   year: number;
+  department?: string;
+  keywords: string[];
   category: ThesisCategory;
   status: ThesisStatus;
   defenseDate: Date;
@@ -74,6 +76,15 @@ const thesisSchema = new Schema<IThesis>(
       required: [true, 'Publication year is required'],
       min: [2000, 'Year must be 2000 or later'],
       max: [new Date().getFullYear() + 1, 'Year cannot be in the future'],
+    },
+    department: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    keywords: {
+      type: [String],
+      default: [],
     },
     category: {
       type: String,

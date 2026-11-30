@@ -20,6 +20,42 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
 
+const isKeywordsInput = (value) =>
+  typeof value === 'string' ||
+  (Array.isArray(value) && value.every((item) => typeof item === 'string'));
+
+const normalizeKeywords = (value) => {
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+  const seen = new Set();
+  const keywords = [];
+
+  items.forEach((item) => {
+    const keyword = item.trim();
+    const key = keyword.toLowerCase();
+
+    if (keyword.length > 0 && !seen.has(key)) {
+      seen.add(key);
+      keywords.push(keyword);
+    }
+  });
+
+  return keywords;
+};
+
+const normalizeThesisPayload = (payload) => {
+  const normalized = { ...payload };
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'department')) {
+    normalized.department = typeof payload.department === 'string' ? payload.department.trim() : '';
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'keywords')) {
+    normalized.keywords = normalizeKeywords(payload.keywords);
+  }
+
+  return normalized;
+};
+
 const isValidYear = (value) => {
   const currentYear = new Date().getFullYear();
   return Number.isInteger(value) && value >= 2000 && value <= currentYear + 1;
@@ -65,6 +101,14 @@ const validateThesisPayload = (payload, isPartial = false) => {
     if (!isValidYear(payload.year)) {
       errors.push(`Year must be a whole number between 2000 and ${new Date().getFullYear() + 1}`);
     }
+  }
+
+  if (has('department') && typeof payload.department !== 'string') {
+    errors.push('Department must be a string');
+  }
+
+  if (has('keywords') && !isKeywordsInput(payload.keywords)) {
+    errors.push('Keywords must be a comma-separated string or an array of strings');
   }
 
   if (!isPartial || has('category')) {
@@ -125,7 +169,15 @@ router.get('/', async (req, res, next) => {
 
     if (search) {
       const pattern = new RegExp(escapeRegExp(String(search).trim()), 'i');
-      filter.$or = [{ title: pattern }, { abstract: pattern }, { authors: pattern }];
+      filter.$or = [
+        { title: pattern },
+        { abstract: pattern },
+        { authors: pattern },
+        { adviser: pattern },
+        { category: pattern },
+        { department: pattern },
+        { keywords: pattern },
+      ];
     }
 
     const theses = await Thesis.find(filter)
@@ -161,7 +213,7 @@ router.post('/', requireAdmin, async (req, res, next) => {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.create(req.body);
+    const thesis = await Thesis.create(normalizeThesisPayload(req.body));
     return res.status(201).json(thesis);
   } catch (error) {
     return next(error);
@@ -198,7 +250,7 @@ const updateThesis = async (req, res, next) => {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.findByIdAndUpdate(req.params.id, req.body, {
+    const thesis = await Thesis.findByIdAndUpdate(req.params.id, normalizeThesisPayload(req.body), {
       new: true,
       runValidators: true,
     });

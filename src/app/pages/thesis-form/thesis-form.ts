@@ -92,6 +92,8 @@ export class ThesisForm implements OnInit {
       Validators.min(2000),
       Validators.max(MAX_YEAR),
     ]),
+    department: this.formBuilder.nonNullable.control(''),
+    keywords: this.formBuilder.nonNullable.control(''),
     category: this.formBuilder.nonNullable.control<ThesisCategory>('Artificial Intelligence', [
       Validators.required,
     ]),
@@ -184,6 +186,8 @@ export class ThesisForm implements OnInit {
       authors: raw.authors.map((author) => author.trim()).filter((author) => author.length > 0),
       adviser: raw.adviser.trim(),
       year: Number(raw.year),
+      department: raw.department.trim(),
+      keywords: this.parseKeywords(raw.keywords),
       category: raw.category,
       status: raw.status,
       defenseDate: new Date(raw.defenseDate).toISOString(),
@@ -266,6 +270,8 @@ export class ThesisForm implements OnInit {
       abstract: thesis.abstract,
       adviser: thesis.adviser,
       year: Number(thesis.year),
+      department: thesis.department ?? '',
+      keywords: (thesis.keywords ?? []).join(', '),
       category: thesis.category,
       status: thesis.status,
       defenseDate: this.toDateInputValue(thesis.defenseDate),
@@ -294,6 +300,24 @@ export class ThesisForm implements OnInit {
     if (validYear) {
       this.form.controls.year.setValue(parsedYear);
     }
+  }
+
+  private parseKeywords(value: string): string[] {
+    const seen = new Set<string>();
+
+    return value
+      .split(',')
+      .map((keyword) => keyword.trim())
+      .filter((keyword) => {
+        const key = keyword.toLowerCase();
+
+        if (keyword.length === 0 || seen.has(key)) {
+          return false;
+        }
+
+        seen.add(key);
+        return true;
+      });
   }
 
   private toDateInputValue(value: string | Date): string {

@@ -20,6 +20,8 @@ const existingThesis: Thesis = {
   authors: ['Kirk Romero', 'Edrel Aquino'],
   adviser: 'Engr. F. Del Rosario',
   year: 2025,
+  department: 'School of Information Technology',
+  keywords: ['zero trust', '802.1X'],
   category: 'Network & Security',
   status: 'Published',
   defenseDate: '2025-11-20T00:00:00.000Z',
@@ -132,6 +134,8 @@ describe('ThesisForm', () => {
     expect(form.get('abstract')?.value).toBe(existingThesis.abstract);
     expect(form.get('adviser')?.value).toBe(existingThesis.adviser);
     expect(form.get('year')?.value).toBe(existingThesis.year);
+    expect(form.get('department')?.value).toBe(existingThesis.department);
+    expect(form.get('keywords')?.value).toBe('zero trust, 802.1X');
     expect(form.get('category')?.value).toBe(existingThesis.category);
     expect(form.get('status')?.value).toBe(existingThesis.status);
     expect(form.get('defenseDate')?.value).toBe('2025-11-20');
@@ -141,6 +145,26 @@ describe('ThesisForm', () => {
     expect(authors.at(0).value).toBe('Kirk Romero');
 
     http.verify();
+  });
+
+  it('trims department and parses comma-separated keywords into a clean string array', () => {
+    const { component, http, fixture } = createComponent(null);
+    fillValidForm(component);
+    getForm(component).patchValue({
+      department: '  School of Information Technology  ',
+      keywords: ' Angular, MongoDB , Search Engine, angular ',
+    });
+
+    (component as unknown as ThesisFormTestApi).onSubmit();
+
+    const request = http.expectOne('http://localhost:3000/api/theses');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body.department).toBe('School of Information Technology');
+    expect(request.request.body.keywords).toEqual(['Angular', 'MongoDB', 'Search Engine']);
+
+    request.flush(existingThesis);
+    http.verify();
+    fixture.destroy();
   });
 
   it('does not redirect when the component is destroyed while a save is in flight', () => {

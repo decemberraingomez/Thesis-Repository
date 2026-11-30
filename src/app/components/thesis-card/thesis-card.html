@@ -9,6 +9,9 @@
   <div class="card__main">
     <div class="card__badges">
       <span class="badge">{{ thesis().category }}</span>
+      @if (department()) {
+        <span class="badge badge--department">{{ department() }}</span>
+      }
       <span class="badge badge--status">{{ thesis().status }}</span>
       @if (needsReview()) {
         <span class="badge badge--review">Needs review</span>
@@ -27,6 +30,14 @@
     </p>
 
     <p class="card__abstract">{{ thesis().abstract }}</p>
+
+    @if (keywords().length > 0) {
+      <ul class="card__keywords">
+        @for (keyword of keywords(); track keyword) {
+          <li class="keyword-chip">{{ keyword }}</li>
+        }
+      </ul>
+    }
 
     <p class="card__date">Defended {{ formatDate(thesis().defenseDate) }}</p>
   </div>
