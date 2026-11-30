@@ -35,6 +35,8 @@ export interface Thesis {
   authors: string[];
   adviser: string;
   year: number;
+  department?: string;
+  keywords?: string[];
   category: ThesisCategory;
   status: ThesisStatus;
   defenseDate: string | Date;

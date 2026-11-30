@@ -14,6 +14,8 @@ interface SeedThesis {
   authors: string[];
   adviser: string;
   year: number;
+  department: string;
+  keywords: string[];
   category:
     | 'Artificial Intelligence'
     | 'Data Science'
@@ -31,6 +33,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['Jezreel Onos', 'Jim Magnus Andrada'],
     adviser: 'Engr. R. Santos',
     year: 2026,
+    department: 'School of Information Technology',
+    keywords: ['multimodal search', 'vector embeddings', 'computer vision'],
     category: 'Artificial Intelligence',
     status: 'Published',
     defenseDate: new Date('2026-05-15'),
@@ -41,6 +45,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['December Rain Gomez'],
     adviser: 'Dr. M. Bautista',
     year: 2026,
+    department: 'School of Information Technology',
+    keywords: ['PySpark', 'distributed systems', 'ETL'],
     category: 'Data Science',
     status: 'Approved',
     defenseDate: new Date('2026-06-10'),
@@ -51,6 +57,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['Kirk Romero', 'Edrel Aquino'],
     adviser: 'Engr. F. Del Rosario',
     year: 2025,
+    department: 'School of Information Technology',
+    keywords: ['zero trust', '802.1X', 'network segmentation'],
     category: 'Network & Security',
     status: 'Published',
     defenseDate: new Date('2025-11-20'),
@@ -61,6 +69,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['Jim Magnus Andrada', 'December Rain Gomez'],
     adviser: 'Prof. L. Mendoza',
     year: 2026,
+    department: 'School of Information Technology',
+    keywords: ['Angular', 'MongoDB', 'search engine'],
     category: 'Web & Mobile Development',
     status: 'Under Review',
     defenseDate: new Date('2026-11-05'),
@@ -71,6 +81,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['Jezreel Onos'],
     adviser: 'Dr. A. Cariño',
     year: 2025,
+    department: 'School of Natural Sciences',
+    keywords: ['computer vision', 'convolutional neural networks', 'plant pathology'],
     category: 'Artificial Intelligence',
     status: 'Archived',
     defenseDate: new Date('2025-04-18'),
@@ -81,6 +93,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['Jeszer Go', 'Deelan David'],
     adviser: 'Prof. C. Alcantara',
     year: 2024,
+    department: 'School of Information Technology',
+    keywords: ['CSS', 'web performance', 'mobile hardware'],
     category: 'Software Engineering',
     status: 'Published',
     defenseDate: new Date('2024-10-12'),
@@ -91,6 +105,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['Jake Omeling'],
     adviser: 'Dr. M. Bautista',
     year: 2025,
+    department: 'School of Engineering and Architecture',
+    keywords: ['time series', 'forecasting', 'transportation'],
     category: 'Data Science',
     status: 'Approved',
     defenseDate: new Date('2025-12-02'),
@@ -101,6 +117,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['Kirk Romero', 'Jezreel Onos'],
     adviser: 'Engr. R. Santos',
     year: 2026,
+    department: 'School of Information Technology',
+    keywords: ['phishing detection', 'natural language processing', 'cybersecurity'],
     category: 'Network & Security',
     status: 'Under Review',
     defenseDate: new Date('2026-03-22'),
@@ -111,6 +129,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['Deelan David'],
     adviser: 'Prof. L. Mendoza',
     year: 2024,
+    department: 'School of Business Administration and Accountancy',
+    keywords: ['financial ledger', 'cross-platform', 'cost estimation'],
     category: 'Web & Mobile Development',
     status: 'Archived',
     defenseDate: new Date('2024-05-30'),
@@ -121,6 +141,8 @@ const sampleTheses: SeedThesis[] = [
     authors: ['Edrel Aquino', 'Jeszer Go'],
     adviser: 'Prof. C. Alcantara',
     year: 2026,
+    department: 'School of Teacher Education and Liberal Arts',
+    keywords: ['data privacy', 'counseling records', 'database design'],
     category: 'Software Engineering',
     status: 'Approved',
     defenseDate: new Date('2026-04-14'),

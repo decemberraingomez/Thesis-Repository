@@ -30,6 +30,8 @@ export interface ThesisInput {
   authors: string[];
   adviser: string;
   year: number;
+  department?: string;
+  keywords?: string[];
   category: Thesis['category'];
   status: Thesis['status'];
   defenseDate: string;
