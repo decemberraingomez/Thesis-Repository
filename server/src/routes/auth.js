@@ -31,7 +31,11 @@ const DEFAULT_LOGIN_RATE_LIMIT_MAX = 10;
 const LOGIN_RATE_LIMIT_MESSAGE = 'Too many login attempts. Please try again later.';
 
 const resolveLoginRateLimitMax = () => {
-  const configured = Number(process.env.LOGIN_RATE_LIMIT_MAX);
+  const configured = Number(
+    process.env.LOGIN_RATE_LIMIT_MAX ||
+      process.env.LOGIN_RATE_LIMIT ||
+      DEFAULT_LOGIN_RATE_LIMIT_MAX
+  );
 
   return Number.isInteger(configured) && configured > 0
     ? configured
@@ -40,7 +44,8 @@ const resolveLoginRateLimitMax = () => {
 
 const loginLimiter = rateLimit({
   windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
-  max: resolveLoginRateLimitMax(),
+  limit: resolveLoginRateLimitMax(),
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: LOGIN_RATE_LIMIT_MESSAGE },

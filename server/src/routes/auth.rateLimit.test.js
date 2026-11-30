@@ -40,7 +40,7 @@ const postLogin = (baseUrl, email, password) =>
     body: JSON.stringify({ email, password }),
   });
 
-test('rate limits repeated login attempts without limiting other auth routes', async (t) => {
+test('skips successful logins and rate limits repeated failed login attempts', async (t) => {
   const originalFindOne = AdminUser.findOne;
   const { passwordHash, passwordSalt } = hashPassword(VALID_PASSWORD);
   const activeAdmin = {
@@ -53,10 +53,8 @@ test('rate limits repeated login attempts without limiting other auth routes', a
     passwordSalt,
     tokenVersion: 0,
   };
-  const findOneResults = [activeAdmin, null, null];
-
   AdminUser.findOne = () => ({
-    exec: async () => findOneResults.shift() ?? null,
+    exec: async () => activeAdmin,
   });
 
   const { server, baseUrl } = await startTestApp();
@@ -65,15 +63,17 @@ test('rate limits repeated login attempts without limiting other auth routes', a
     server.close();
   });
 
-  const validLogin = await postLogin(baseUrl, VALID_EMAIL, VALID_PASSWORD);
-  const validBody = await validLogin.json();
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const validLogin = await postLogin(baseUrl, VALID_EMAIL, VALID_PASSWORD);
+    const validBody = await validLogin.json();
 
-  assert.equal(validLogin.status, 200);
-  assert.equal(typeof validBody.token, 'string');
-  assert.ok(validBody.token.length > 0);
-  assert.equal(validBody.user.email, VALID_EMAIL);
+    assert.equal(validLogin.status, 200);
+    assert.equal(typeof validBody.token, 'string');
+    assert.ok(validBody.token.length > 0);
+    assert.equal(validBody.user.email, VALID_EMAIL);
+  }
 
-  for (let attempt = 2; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
     const invalidLogin = await postLogin(baseUrl, VALID_EMAIL, INVALID_PASSWORD);
 
     assert.equal(invalidLogin.status, 401);
