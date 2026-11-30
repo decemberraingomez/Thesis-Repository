@@ -150,6 +150,38 @@
             </label>
           </div>
 
+          <label class="field">
+            <span class="field__label">Department</span>
+            <input
+              class="input"
+              type="text"
+              formControlName="department"
+              maxlength="120"
+              placeholder="e.g. School of Information Technology"
+              [class.input--invalid]="showError(form.controls.department, 'maxlength')"
+            />
+            @if (showError(form.controls.department, 'maxlength')) {
+              <span class="field__error">Department must not exceed 120 characters.</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="field__label">Keywords</span>
+            <input
+              class="input"
+              type="text"
+              formControlName="keywords"
+              placeholder="e.g. Angular, MongoDB, Search Engine"
+              [class.input--invalid]="showError(form.controls.keywords, 'keywordCount') || showError(form.controls.keywords, 'keywordLength')"
+            />
+            @if (showError(form.controls.keywords, 'keywordCount')) {
+              <span class="field__error">A maximum of 15 keywords is allowed.</span>
+            }
+            @if (showError(form.controls.keywords, 'keywordLength')) {
+              <span class="field__error">Each keyword must not exceed 40 characters.</span>
+            }
+          </label>
+
           <div class="field-row">
             <label class="field">
               <span class="field__label">Category <span class="required">*</span></span>

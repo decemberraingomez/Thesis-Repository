@@ -20,6 +20,52 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
 
+const MAX_DEPARTMENT_LENGTH = 120;
+const MAX_KEYWORDS = 15;
+const MAX_KEYWORD_LENGTH = 40;
+
+const isKeywordsInput = (value) =>
+  typeof value === 'string' ||
+  (Array.isArray(value) && value.every((item) => typeof item === 'string'));
+
+const normalizeKeywords = (value) => {
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+  const seen = new Set();
+  const keywords = [];
+
+  items.forEach((item) => {
+    const keyword = item.trim().replace(/\s+/g, ' ');
+    const key = keyword.toLowerCase();
+
+    if (keyword.length > 0 && !seen.has(key)) {
+      seen.add(key);
+      keywords.push(keyword);
+    }
+  });
+
+  return keywords;
+};
+
+const normalizeThesisPayload = (payload) => {
+  const normalized = { ...payload };
+
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'department') &&
+    typeof payload.department === 'string'
+  ) {
+    normalized.department = payload.department.trim();
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'keywords') &&
+    isKeywordsInput(payload.keywords)
+  ) {
+    normalized.keywords = normalizeKeywords(payload.keywords);
+  }
+
+  return normalized;
+};
+
 const isValidYear = (value) => {
   const currentYear = new Date().getFullYear();
   return Number.isInteger(value) && value >= 2000 && value <= currentYear + 1;
@@ -64,6 +110,30 @@ const validateThesisPayload = (payload, isPartial = false) => {
   if (!isPartial || has('year')) {
     if (!isValidYear(payload.year)) {
       errors.push(`Year must be a whole number between 2000 and ${new Date().getFullYear() + 1}`);
+    }
+  }
+
+  if (has('department')) {
+    if (typeof payload.department !== 'string') {
+      errors.push('Department must be a string');
+    } else if (payload.department.trim().length > MAX_DEPARTMENT_LENGTH) {
+      errors.push('Department must not exceed 120 characters.');
+    }
+  }
+
+  if (has('keywords')) {
+    if (!isKeywordsInput(payload.keywords)) {
+      errors.push('Keywords must be a comma-separated string or an array of strings');
+    } else {
+      const keywords = normalizeKeywords(payload.keywords);
+
+      if (keywords.length > MAX_KEYWORDS) {
+        errors.push('A maximum of 15 keywords is allowed.');
+      }
+
+      if (keywords.some((keyword) => keyword.length > MAX_KEYWORD_LENGTH)) {
+        errors.push('Each keyword must not exceed 40 characters.');
+      }
     }
   }
 
@@ -125,7 +195,15 @@ router.get('/', async (req, res, next) => {
 
     if (search) {
       const pattern = new RegExp(escapeRegExp(String(search).trim()), 'i');
-      filter.$or = [{ title: pattern }, { abstract: pattern }, { authors: pattern }];
+      filter.$or = [
+        { title: pattern },
+        { abstract: pattern },
+        { authors: pattern },
+        { adviser: pattern },
+        { category: pattern },
+        { department: pattern },
+        { keywords: pattern },
+      ];
     }
 
     const theses = await Thesis.find(filter)
@@ -155,13 +233,14 @@ router.get('/summary', async (req, res, next) => {
 
 router.post('/', requireAdmin, async (req, res, next) => {
   try {
-    const validationErrors = validateThesisPayload(req.body);
+    const payload = normalizeThesisPayload(req.body);
+    const validationErrors = validateThesisPayload(payload);
 
     if (validationErrors.length > 0) {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.create(req.body);
+    const thesis = await Thesis.create(payload);
     return res.status(201).json(thesis);
   } catch (error) {
     return next(error);
@@ -192,13 +271,14 @@ const updateThesis = async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid thesis id' });
     }
 
-    const validationErrors = validateThesisPayload(req.body, true);
+    const payload = normalizeThesisPayload(req.body);
+    const validationErrors = validateThesisPayload(payload, true);
 
     if (validationErrors.length > 0) {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.findByIdAndUpdate(req.params.id, req.body, {
+    const thesis = await Thesis.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true,
     });
