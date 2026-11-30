@@ -23,6 +23,8 @@ export class ThesisCard {
   readonly remove = output<Thesis>();
 
   protected readonly needsReview = computed(() => this.thesis().status === 'Under Review');
+  protected readonly department = computed(() => this.thesis().department ?? '');
+  protected readonly keywords = computed(() => this.thesis().keywords ?? []);
 
   protected requestRemove(): void {
     if (!this.busy()) {

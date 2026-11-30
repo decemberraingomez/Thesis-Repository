@@ -202,6 +202,29 @@ describe('ThesisDetail', () => {
     expect(findNeedsReviewBadge(host)).toBeUndefined();
   });
 
+  it('renders the department and keyword chips when provided', () => {
+    const host = renderDetail({
+      ...sampleThesis,
+      department: 'School of Information Technology',
+      keywords: ['computer vision', 'convolutional neural networks'],
+    });
+
+    expect(host.textContent).toContain('School of Information Technology');
+
+    const chips = Array.from(host.querySelectorAll<HTMLElement>('.keyword-chip')).map((chip) =>
+      chip.textContent?.trim()
+    );
+
+    expect(chips).toEqual(['computer vision', 'convolutional neural networks']);
+  });
+
+  it('omits the department and keyword chips for records without them', () => {
+    const host = renderDetail(sampleThesis);
+
+    expect(host.textContent).not.toContain('Department');
+    expect(host.querySelectorAll('.keyword-chip').length).toBe(0);
+  });
+
   it('cancels the redirect when the page is left before the timer fires', () => {
     const { fixture, http, navigateSpy, deleteRequest } = startDelete();
 
