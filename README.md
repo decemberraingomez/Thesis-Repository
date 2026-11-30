@@ -106,12 +106,19 @@ Run every command from the **project root**, not from inside `server/`.
    ADMIN_PASSWORD=replace-with-strong-bootstrap-password
    ADMIN_NAME=Library Administrator
    AUTH_SECRET=replace-with-a-strong-random-secret
+   ALLOWED_ORIGINS=http://localhost:4200,http://127.0.0.1:4200,https://thesis-repository.vercel.app
    ```
 
    `.env` is git-ignored. Never commit it. Replace every placeholder with your own values;
    the admin values are used only for the one-time MongoDB bootstrap, and `AUTH_SECRET` is
    mandatory. After the first startup, manage the admin through the app or
    `npm run admin:reset -- <email> <newPassword>`.
+
+   `ALLOWED_ORIGINS` is a comma-separated CORS allowlist. Whitespace and trailing slashes
+   are normalized. If it is unset or empty, the API falls back to `http://localhost:4200`,
+   `http://127.0.0.1:4200`, and `https://thesis-repository.vercel.app`. Set it explicitly on
+   Render for the deployed frontend domain. Requests without an `Origin` header are allowed
+   for same-origin, CLI, and server-to-server health checks.
 
 3. (Optional) Load the 10 sample theses. **This deletes all existing theses first.**
 
@@ -143,7 +150,7 @@ Run these from the project root before opening a pull request:
 npm run build:backend        # compile the Mongoose models and seed script
 npm run build                # production Angular build
 npm test -- --watch=false    # Angular unit/component tests
-npm run test:server          # token signing/verification unit tests
+npm run test:server          # server unit/integration tests
 ```
 
 The API listens on `PORT` from `.env` (defaults to `3000`). Render injects its own
