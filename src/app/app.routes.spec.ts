@@ -1,12 +1,13 @@
 /**
  * Author: Andrada, Jim Magnus C.
- * Co-author: Jezreel M. Onos
- * Date: November 19, 2026
+ * Co-authors: Jezreel M. Onos, December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
@@ -53,6 +54,30 @@ describe('App routing shell', () => {
 
     expect(paths.indexOf('theses/new')).toBeLessThan(paths.indexOf('theses/:id'));
     expect(paths.indexOf('theses/:id/edit')).toBeLessThan(paths.indexOf('theses/:id'));
+  });
+
+  it('gives every non-redirect route a page title', () => {
+    const titles = Object.fromEntries(
+      routes.filter((route) => !route.redirectTo).map((route) => [route.path, route.title])
+    );
+
+    expect(titles).toEqual({
+      home: 'Home | Thesis Repository',
+      theses: 'Browse Theses | Thesis Repository',
+      'theses/new': 'Add Thesis | Thesis Repository',
+      'theses/:id/edit': 'Edit Thesis | Thesis Repository',
+      'theses/:id': 'Thesis Details | Thesis Repository',
+      login: 'Admin Login | Thesis Repository',
+      '**': 'Page Not Found | Thesis Repository',
+    });
+  });
+
+  it('sets the document title when navigating', async () => {
+    await router.navigateByUrl('/login');
+    expect(TestBed.inject(Title).getTitle()).toBe('Admin Login | Thesis Repository');
+
+    await router.navigateByUrl('/does-not-exist');
+    expect(TestBed.inject(Title).getTitle()).toBe('Page Not Found | Thesis Repository');
   });
 
   it('renders the navbar outside the router outlet', () => {
