@@ -139,11 +139,13 @@ router.get('/', async (req, res, next) => {
 
 router.get('/summary', async (req, res, next) => {
   try {
-    const counts = await Promise.all(
-      THESIS_STATUSES.map((status) => Thesis.countDocuments({ status }))
-    );
-    const statuses = THESIS_STATUSES.map((status, index) => ({ status, count: counts[index] }));
-    const total = counts.reduce((sum, count) => sum + count, 0);
+    const groups = await Thesis.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]);
+    const countByStatus = new Map(groups.map((group) => [group._id, group.count]));
+    const statuses = THESIS_STATUSES.map((status) => ({
+      status,
+      count: countByStatus.get(status) ?? 0,
+    }));
+    const total = statuses.reduce((sum, item) => sum + item.count, 0);
 
     return res.status(200).json({ total, statuses });
   } catch (error) {
