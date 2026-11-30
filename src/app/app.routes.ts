@@ -1,7 +1,6 @@
 /**
  * Author: Andrada, Jim Magnus C.
- * Co-author: Jezreel M. Onos
- * Co-author: December Rain Gomez
+ * Co-authors: Jezreel M. Onos, December Rain Gomez
  * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
