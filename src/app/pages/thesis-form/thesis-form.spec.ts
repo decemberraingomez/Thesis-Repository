@@ -147,6 +147,76 @@ describe('ThesisForm', () => {
     http.verify();
   });
 
+  it('rejects a department longer than 120 characters', () => {
+    const { component, fixture } = createComponent(null);
+    fillValidForm(component);
+
+    const department = getForm(component).get('department') as AbstractControl;
+    department.setValue('D'.repeat(121));
+    department.markAsTouched();
+    fixture.detectChanges();
+
+    expect(department.hasError('maxlength')).toBe(true);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Department must not exceed 120 characters.');
+  });
+
+  it('rejects more than 15 keywords', () => {
+    const { component, fixture } = createComponent(null);
+    fillValidForm(component);
+
+    const keywords = getForm(component).get('keywords') as AbstractControl;
+    keywords.setValue(Array.from({ length: 16 }, (_, index) => `keyword-${index + 1}`).join(', '));
+    keywords.markAsTouched();
+    fixture.detectChanges();
+
+    expect(keywords.hasError('keywordCount')).toBe(true);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('A maximum of 15 keywords is allowed.');
+  });
+
+  it('rejects a keyword longer than 40 characters', () => {
+    const { component, fixture } = createComponent(null);
+    fillValidForm(component);
+
+    const keywords = getForm(component).get('keywords') as AbstractControl;
+    keywords.setValue('K'.repeat(41));
+    keywords.markAsTouched();
+    fixture.detectChanges();
+
+    expect(keywords.hasError('keywordLength')).toBe(true);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Each keyword must not exceed 40 characters.');
+  });
+
+  it('preserves comma-containing keywords when editing without changing the field', () => {
+    const commaThesis: Thesis = {
+      ...existingThesis,
+      keywords: ['A, B', 'Data Science'],
+    };
+    const { component, http, fixture } = createComponent(commaThesis._id as string);
+
+    const getRequest = http.expectOne(
+      `http://localhost:3000/api/theses/${commaThesis._id}`
+    );
+    getRequest.flush(commaThesis);
+
+    const form = getForm(component);
+    expect(form.get('keywords')?.value).toBe('A, B, Data Science');
+
+    (component as unknown as ThesisFormTestApi).onSubmit();
+
+    const updateRequest = http.expectOne(
+      `http://localhost:3000/api/theses/${commaThesis._id}`
+    );
+    expect(updateRequest.request.method).toBe('PUT');
+    expect(updateRequest.request.body.keywords).toEqual(['A, B', 'Data Science']);
+
+    updateRequest.flush(commaThesis);
+    http.verify();
+    fixture.destroy();
+  });
+
   it('trims department and parses comma-separated keywords into a clean string array', () => {
     const { component, http, fixture } = createComponent(null);
     fillValidForm(component);

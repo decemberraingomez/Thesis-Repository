@@ -20,6 +20,10 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
 
+const MAX_DEPARTMENT_LENGTH = 120;
+const MAX_KEYWORDS = 15;
+const MAX_KEYWORD_LENGTH = 40;
+
 const isKeywordsInput = (value) =>
   typeof value === 'string' ||
   (Array.isArray(value) && value.every((item) => typeof item === 'string'));
@@ -30,7 +34,7 @@ const normalizeKeywords = (value) => {
   const keywords = [];
 
   items.forEach((item) => {
-    const keyword = item.trim();
+    const keyword = item.trim().replace(/\s+/g, ' ');
     const key = keyword.toLowerCase();
 
     if (keyword.length > 0 && !seen.has(key)) {
@@ -45,11 +49,17 @@ const normalizeKeywords = (value) => {
 const normalizeThesisPayload = (payload) => {
   const normalized = { ...payload };
 
-  if (Object.prototype.hasOwnProperty.call(payload, 'department')) {
-    normalized.department = typeof payload.department === 'string' ? payload.department.trim() : '';
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'department') &&
+    typeof payload.department === 'string'
+  ) {
+    normalized.department = payload.department.trim();
   }
 
-  if (Object.prototype.hasOwnProperty.call(payload, 'keywords')) {
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'keywords') &&
+    isKeywordsInput(payload.keywords)
+  ) {
     normalized.keywords = normalizeKeywords(payload.keywords);
   }
 
@@ -103,12 +113,28 @@ const validateThesisPayload = (payload, isPartial = false) => {
     }
   }
 
-  if (has('department') && typeof payload.department !== 'string') {
-    errors.push('Department must be a string');
+  if (has('department')) {
+    if (typeof payload.department !== 'string') {
+      errors.push('Department must be a string');
+    } else if (payload.department.trim().length > MAX_DEPARTMENT_LENGTH) {
+      errors.push('Department must not exceed 120 characters.');
+    }
   }
 
-  if (has('keywords') && !isKeywordsInput(payload.keywords)) {
-    errors.push('Keywords must be a comma-separated string or an array of strings');
+  if (has('keywords')) {
+    if (!isKeywordsInput(payload.keywords)) {
+      errors.push('Keywords must be a comma-separated string or an array of strings');
+    } else {
+      const keywords = normalizeKeywords(payload.keywords);
+
+      if (keywords.length > MAX_KEYWORDS) {
+        errors.push('A maximum of 15 keywords is allowed.');
+      }
+
+      if (keywords.some((keyword) => keyword.length > MAX_KEYWORD_LENGTH)) {
+        errors.push('Each keyword must not exceed 40 characters.');
+      }
+    }
   }
 
   if (!isPartial || has('category')) {
@@ -207,13 +233,14 @@ router.get('/summary', async (req, res, next) => {
 
 router.post('/', requireAdmin, async (req, res, next) => {
   try {
-    const validationErrors = validateThesisPayload(req.body);
+    const payload = normalizeThesisPayload(req.body);
+    const validationErrors = validateThesisPayload(payload);
 
     if (validationErrors.length > 0) {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.create(normalizeThesisPayload(req.body));
+    const thesis = await Thesis.create(payload);
     return res.status(201).json(thesis);
   } catch (error) {
     return next(error);
@@ -244,13 +271,14 @@ const updateThesis = async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid thesis id' });
     }
 
-    const validationErrors = validateThesisPayload(req.body, true);
+    const payload = normalizeThesisPayload(req.body);
+    const validationErrors = validateThesisPayload(payload, true);
 
     if (validationErrors.length > 0) {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.findByIdAndUpdate(req.params.id, normalizeThesisPayload(req.body), {
+    const thesis = await Thesis.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true,
     });

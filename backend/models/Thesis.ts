@@ -80,11 +80,24 @@ const thesisSchema = new Schema<IThesis>(
     department: {
       type: String,
       trim: true,
+      maxlength: [120, 'Department must not exceed 120 characters.'],
       default: '',
     },
     keywords: {
       type: [String],
       default: [],
+      validate: [
+        {
+          validator: (value: string[]) => Array.isArray(value) && value.length <= 15,
+          message: 'A maximum of 15 keywords is allowed.',
+        },
+        {
+          validator: (value: string[]) =>
+            Array.isArray(value) &&
+            value.every((keyword) => String(keyword).trim().length <= 40),
+          message: 'Each keyword must not exceed 40 characters.',
+        },
+      ],
     },
     category: {
       type: String,

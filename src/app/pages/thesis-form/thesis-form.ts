@@ -11,6 +11,7 @@ import {
   FormBuilder,
   FormControl,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -29,6 +30,29 @@ const MAX_YEAR = new Date().getFullYear() + 1;
 const SUCCESS_REDIRECT_DELAY_MS = 2000;
 
 const AUTHOR_VALIDATORS = [Validators.required, Validators.maxLength(120)];
+
+const MAX_DEPARTMENT_LENGTH = 120;
+const MAX_KEYWORDS = 15;
+const MAX_KEYWORD_LENGTH = 40;
+const KEYWORD_SEPARATORS = /[,;\n]+/;
+
+const parseKeywords = (value: string): string[] => {
+  const seen = new Set<string>();
+
+  return value
+    .split(KEYWORD_SEPARATORS)
+    .map((keyword) => keyword.trim().replace(/\s+/g, ' '))
+    .filter((keyword) => {
+      const key = keyword.toLowerCase();
+
+      if (keyword.length === 0 || seen.has(key)) {
+        return false;
+      }
+
+      seen.add(key);
+      return true;
+    });
+};
 
 @Component({
   selector: 'app-thesis-form',
@@ -74,6 +98,9 @@ export class ThesisForm implements OnInit {
   protected readonly referenceError = signal('');
   protected readonly referencePreview = signal<ReferenceMetadata | null>(null);
 
+  private originalKeywordsValue = '';
+  private originalKeywords: string[] = [];
+
   protected readonly form = this.formBuilder.nonNullable.group({
     title: this.formBuilder.nonNullable.control('', [
       Validators.required,
@@ -92,8 +119,10 @@ export class ThesisForm implements OnInit {
       Validators.min(2000),
       Validators.max(MAX_YEAR),
     ]),
-    department: this.formBuilder.nonNullable.control(''),
-    keywords: this.formBuilder.nonNullable.control(''),
+    department: this.formBuilder.nonNullable.control('', [
+      Validators.maxLength(MAX_DEPARTMENT_LENGTH),
+    ]),
+    keywords: this.formBuilder.nonNullable.control('', [this.validateKeywords.bind(this)]),
     category: this.formBuilder.nonNullable.control<ThesisCategory>('Artificial Intelligence', [
       Validators.required,
     ]),
@@ -120,6 +149,22 @@ export class ThesisForm implements OnInit {
 
   protected showError(control: AbstractControl, error: string): boolean {
     return (control.touched || control.dirty) && control.hasError(error);
+  }
+
+  private validateKeywords(control: AbstractControl): ValidationErrors | null {
+    const value = String(control.value ?? '');
+    const keywords =
+      value === this.originalKeywordsValue ? this.originalKeywords : parseKeywords(value);
+
+    if (keywords.length > MAX_KEYWORDS) {
+      return { keywordCount: true };
+    }
+
+    if (keywords.some((keyword) => keyword.length > MAX_KEYWORD_LENGTH)) {
+      return { keywordLength: true };
+    }
+
+    return null;
   }
 
   protected addAuthor(): void {
@@ -187,7 +232,7 @@ export class ThesisForm implements OnInit {
       adviser: raw.adviser.trim(),
       year: Number(raw.year),
       department: raw.department.trim(),
-      keywords: this.parseKeywords(raw.keywords),
+      keywords: this.resolveKeywords(raw.keywords),
       category: raw.category,
       status: raw.status,
       defenseDate: new Date(raw.defenseDate).toISOString(),
@@ -265,13 +310,17 @@ export class ThesisForm implements OnInit {
         : [this.formBuilder.nonNullable.control('', AUTHOR_VALIDATORS)];
     authorControls.forEach((control) => this.authors.push(control));
 
+    const keywords = thesis.keywords ?? [];
+    this.originalKeywords = [...keywords];
+    this.originalKeywordsValue = keywords.join(', ');
+
     this.form.patchValue({
       title: thesis.title,
       abstract: thesis.abstract,
       adviser: thesis.adviser,
       year: Number(thesis.year),
       department: thesis.department ?? '',
-      keywords: (thesis.keywords ?? []).join(', '),
+      keywords: this.originalKeywordsValue,
       category: thesis.category,
       status: thesis.status,
       defenseDate: this.toDateInputValue(thesis.defenseDate),
@@ -302,22 +351,12 @@ export class ThesisForm implements OnInit {
     }
   }
 
-  private parseKeywords(value: string): string[] {
-    const seen = new Set<string>();
+  private resolveKeywords(value: string): string[] {
+    if (value === this.originalKeywordsValue) {
+      return [...this.originalKeywords];
+    }
 
-    return value
-      .split(',')
-      .map((keyword) => keyword.trim())
-      .filter((keyword) => {
-        const key = keyword.toLowerCase();
-
-        if (keyword.length === 0 || seen.has(key)) {
-          return false;
-        }
-
-        seen.add(key);
-        return true;
-      });
+    return parseKeywords(value);
   }
 
   private toDateInputValue(value: string | Date): string {
