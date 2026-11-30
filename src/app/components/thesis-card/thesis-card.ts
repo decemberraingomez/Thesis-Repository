@@ -1,10 +1,11 @@
 /**
  * Author: Andrada, Jim Magnus C.
- * Date: November 25, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Thesis } from '../../models/thesis.model';
 
@@ -20,6 +21,8 @@ export class ThesisCard {
   readonly busy = input<boolean>(false);
 
   readonly remove = output<Thesis>();
+
+  protected readonly needsReview = computed(() => this.thesis().status === 'Under Review');
 
   protected requestRemove(): void {
     if (!this.busy()) {

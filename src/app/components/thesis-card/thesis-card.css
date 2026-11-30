@@ -1,6 +1,7 @@
 /**
  * Author: Andrada, Jim Magnus C.
- * Date: November 25, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
@@ -34,6 +35,13 @@
 .badge--status {
   background: var(--surface);
   color: var(--text);
+}
+
+.badge--review {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+  font-weight: 600;
 }
 
 .card__title {
