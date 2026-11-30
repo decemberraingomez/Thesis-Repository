@@ -114,11 +114,14 @@ Run every command from the **project root**, not from inside `server/`.
    mandatory. After the first startup, manage the admin through the app or
    `npm run admin:reset -- <email> <newPassword>`.
 
-   `ALLOWED_ORIGINS` is a comma-separated CORS allowlist. Whitespace and trailing slashes
-   are normalized. If it is unset or empty, the API falls back to `http://localhost:4200`,
-   `http://127.0.0.1:4200`, and `https://thesis-repository.vercel.app`. Set it explicitly on
-   Render for the deployed frontend domain. Requests without an `Origin` header are allowed
-   for same-origin, CLI, and server-to-server health checks.
+  `ALLOWED_ORIGINS` is a comma-separated CORS allowlist. Whitespace and trailing slashes
+  are normalized. If it is unset or empty, the API falls back to `http://localhost:4200`,
+  `http://127.0.0.1:4200`, and `https://thesis-repository.vercel.app`. Exact entries are
+  supplemented automatically by the scoped project preview pattern
+  `https://thesis-repository*-rainicie.vercel.app`, so PR review previews work without
+  weakening the allowlist to every Vercel site. Set `ALLOWED_ORIGINS` explicitly on Render
+  for the deployed frontend domain. Requests without an `Origin` header are allowed for
+  same-origin, CLI, and server-to-server health checks.
 
 3. (Optional) Load the 10 sample theses. **This deletes all existing theses first.**
 

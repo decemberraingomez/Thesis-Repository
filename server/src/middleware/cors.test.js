@@ -57,7 +57,40 @@ test('cors allowlist', async (t) => {
     assert.deepEqual(await response.json(), { status: 'ok' });
   });
 
-  await t.test('omits the CORS header for a disallowed origin without crashing', async () => {
+  await t.test('allows scoped team Vercel preview origins', async () => {
+    const { server, baseUrl } = await startTestApp('http://localhost:4200');
+    t.after(() => server.close());
+
+    const previewOrigins = [
+      'https://thesis-repository-git-fix-cors-rainicie.vercel.app',
+      'https://thesis-repository-rainicie.vercel.app',
+    ];
+
+    for (const origin of previewOrigins) {
+      const response = await fetch(`${baseUrl}/health`, {
+        headers: { Origin: origin },
+      });
+
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('access-control-allow-origin'), origin);
+      assert.deepEqual(await response.json(), { status: 'ok' });
+    }
+  });
+
+  await t.test('rejects a spoofed Vercel look-alike origin', async () => {
+    const { server, baseUrl } = await startTestApp('http://localhost:4200');
+    t.after(() => server.close());
+
+    const response = await fetch(`${baseUrl}/health`, {
+      headers: { Origin: 'https://thesis-repository-evil.vercel.app' },
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('access-control-allow-origin'), null);
+    assert.deepEqual(await response.json(), { status: 'ok' });
+  });
+
+  await t.test('omits the CORS header for an unrelated external origin', async () => {
     const { server, baseUrl } = await startTestApp('http://localhost:4200');
     t.after(() => server.close());
 

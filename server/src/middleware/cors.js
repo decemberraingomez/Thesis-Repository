@@ -10,6 +10,9 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://thesis-repository.vercel.app',
 ];
 
+const PREVIEW_ORIGIN =
+  /^https:\/\/thesis-repository(-[a-z0-9-]+)?-rainicie\.vercel\.app$/;
+
 const normalizeOrigin = (value) => {
   if (typeof value !== 'string') {
     return '';
@@ -41,7 +44,9 @@ const buildCorsOptions = (rawValue = process.env.ALLOWED_ORIGINS) => {
         return;
       }
 
-      callback(null, allowedOrigins.has(normalizeOrigin(origin)));
+      const normalized = normalizeOrigin(origin);
+
+      callback(null, allowedOrigins.has(normalized) || PREVIEW_ORIGIN.test(normalized));
     },
     allowedHeaders: ['Content-Type', 'Authorization'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -50,6 +55,7 @@ const buildCorsOptions = (rawValue = process.env.ALLOWED_ORIGINS) => {
 
 module.exports = {
   DEFAULT_ALLOWED_ORIGINS,
+  PREVIEW_ORIGIN,
   buildCorsOptions,
   normalizeOrigin,
   parseAllowedOrigins,
