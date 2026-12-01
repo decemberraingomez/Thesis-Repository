@@ -34,6 +34,16 @@ app.set('trust proxy', resolveTrustProxy());
 app.use(cors(buildCorsOptions(process.env.ALLOWED_ORIGINS)));
 app.use(express.json());
 
+// TEMPORARY one-time proxy diagnostic. Removed immediately after the Render
+// hop-count verification; must not remain in production or HEAD.
+app.get('/api/proxy-diagnostic-temp', (req, res) => {
+  res.json({
+    ip: req.ip,
+    ips: req.ips,
+    xForwardedFor: req.headers['x-forwarded-for'] || null,
+  });
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/theses', thesisRoutes);
 
