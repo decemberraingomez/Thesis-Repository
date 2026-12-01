@@ -37,6 +37,14 @@ app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/theses', thesisRoutes);
 
+app.get('/api/proxy-diagnostic-temp', (req, res) => {
+  res.json({
+    ip: req.ip,
+    ips: req.ips,
+    xForwardedFor: req.headers['x-forwarded-for'] || null,
+  });
+});
+
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });
 });
