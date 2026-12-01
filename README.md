@@ -171,12 +171,19 @@ The API listens on `PORT` from `.env` (defaults to `3000`). Render injects its o
 
 ### Reverse proxy and client IP (`TRUST_PROXY`)
 
-Render puts exactly one edge proxy hop in front of the Express container:
-`X-Render-Origin-Server: Render` is returned by the live API behind Render's
-Cloudflare edge. Because of that single hop, the API sets `app.set('trust proxy', 1)`
-by default (configurable through `TRUST_PROXY`, see `server/src/config/trustProxy.js`).
-Express peels off the one trusted proxy hop and resolves `req.ip` to the rightmost
-`X-Forwarded-For` entry, which is the real client IP that Render appends.
+The API assumes one proxy hop, per Render's documentation. `X-Render-Origin-Server:
+Render` and `Server: cloudflare` show that requests traverse Render's edge and
+Cloudflare, but a local header test cannot prove how many of those proxies append to
+`X-Forwarded-For` in production. Because of that assumption, the API sets
+`app.set('trust proxy', 1)` by default (configurable through `TRUST_PROXY`, see
+`server/src/config/trustProxy.js`). Express peels off the one assumed trusted proxy hop
+and resolves `req.ip` to the rightmost `X-Forwarded-For` entry, which is the real client
+IP that Render appends. If both Cloudflare and Render append hops in production,
+`TRUST_PROXY` can be tuned to match the real topology.
+
+> **Warning:** setting `TRUST_PROXY=0` behind Render's reverse proxy makes `req.ip`
+> resolve to Render's proxy IP, so every client shares a single login rate-limit bucket
+> and 10 failed logins from anyone lock out every user.
 
 This is what keeps the login rate limiter safe:
 
@@ -191,6 +198,8 @@ This is what keeps the login rate limiter safe:
 
 Numeric `TRUST_PROXY` values are coerced to numbers (so `express-rate-limit` never
 receives a numeric string); named Express presets such as `loopback` are also accepted.
+`TRUST_PROXY=false` maps to `0`, and `TRUST_PROXY=true` is rejected with a descriptive
+configuration error because trusting every proxy allows `X-Forwarded-For` spoofing.
 Only raise the hop count if the proxy topology actually changes. No temporary IP
 diagnostic routes or debug logging are shipped; proxy behavior is covered by the
 automated tests in `server/src/routes/auth.trustProxy.test.js`.

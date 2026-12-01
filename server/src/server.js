@@ -23,11 +23,14 @@ const thesisRoutes = require('./routes/theses');
 const app = express();
 const port = Number(process.env.PORT) || 3000;
 
-// Render forwards traffic through a single edge proxy hop, so trusting 1 hop
-// resolves req.ip to the rightmost X-Forwarded-For entry (the real client IP)
-// and defeats client-supplied spoofed prefixes. Override with TRUST_PROXY if the
-// topology changes; numeric values are coerced so express-rate-limit gets a number.
-app.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
+// Render's documentation describes one edge proxy hop, so this assumes one proxy
+// hop by default: Express then resolves req.ip to the rightmost X-Forwarded-For
+// entry (the real client IP) and ignores client-supplied spoofed prefixes. Traffic
+// may also pass through Cloudflare, so if both Cloudflare and Render append hops in
+// production, raise TRUST_PROXY accordingly. Numeric values are coerced so
+// express-rate-limit always receives a number. TRUST_PROXY=true is rejected because
+// trusting every proxy would allow X-Forwarded-For spoofing.
+app.set('trust proxy', resolveTrustProxy());
 app.use(cors(buildCorsOptions(process.env.ALLOWED_ORIGINS)));
 app.use(express.json());
 

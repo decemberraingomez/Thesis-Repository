@@ -95,7 +95,16 @@ test('resolveTrustProxy defaults to one hop and coerces numeric overrides', () =
   assert.equal(resolveTrustProxy('2'), 2);
   assert.equal(resolveTrustProxy(' 3 '), 3);
   assert.equal(resolveTrustProxy('loopback'), 'loopback');
-  assert.equal(resolveTrustProxy('true'), 'true');
+  assert.equal(resolveTrustProxy('false'), 0);
+  assert.equal(resolveTrustProxy('FALSE'), 0);
+  assert.throws(
+    () => resolveTrustProxy('true'),
+    /Invalid TRUST_PROXY="true": trusting all proxies allows X-Forwarded-For spoofing/
+  );
+  assert.throws(
+    () => resolveTrustProxy('TRUE'),
+    /Specify an explicit hop count \(e\.g\., 1\) or trusted subnet\./
+  );
 });
 
 test('resolves real client IP across one hop and ignores spoofed X-Forwarded-For prefixes', async (t) => {
@@ -143,7 +152,14 @@ test('resolves real client IP across one hop and ignores spoofed X-Forwarded-For
   assert.equal(observedIps[3], '203.0.113.88');
   assert.equal(observedIps[4], '203.0.113.88');
 
-  const directHop = await postLogin(baseUrl, VALID_EMAIL, INVALID_PASSWORD, '203.0.113.77');
-  assert.equal(directHop.status, 401);
+  const thirdClientIp = await postLogin(baseUrl, VALID_EMAIL, INVALID_PASSWORD, '203.0.113.77');
+  assert.equal(thirdClientIp.status, 401);
   assert.equal(observedIps[5], '203.0.113.77');
+
+  const noForwardedHeader = await postLogin(baseUrl, VALID_EMAIL, INVALID_PASSWORD);
+  assert.equal(noForwardedHeader.status, 401);
+  assert.ok(
+    observedIps[6] === '::ffff:127.0.0.1' || observedIps[6] === '127.0.0.1',
+    `expected loopback req.ip without X-Forwarded-For, got ${observedIps[6]}`
+  );
 });
