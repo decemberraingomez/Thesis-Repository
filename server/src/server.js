@@ -13,6 +13,7 @@ const mongoose = require('mongoose');
 const { Thesis, buildDuplicateKey } = require('../../backend/dist/models/Thesis.js');
 const { seedBootstrapAdmin } = require('./auth/bootstrapAdmin');
 const { assertAuthSecret } = require('./auth/token');
+const { resolveTrustProxy } = require('./config/trustProxy');
 const { buildCorsOptions } = require('./middleware/cors');
 const { errorHandler } = require('./middleware/errorHandler');
 const { initializeThesisIndexes } = require('./models/thesisIndexes');
@@ -22,7 +23,14 @@ const thesisRoutes = require('./routes/theses');
 const app = express();
 const port = Number(process.env.PORT) || 3000;
 
-app.set('trust proxy', 1);
+// Render's documentation describes one edge proxy hop, so this assumes one proxy
+// hop by default: Express then resolves req.ip to the rightmost X-Forwarded-For
+// entry (the real client IP) and ignores client-supplied spoofed prefixes. Traffic
+// may also pass through Cloudflare, so if both Cloudflare and Render append hops in
+// production, raise TRUST_PROXY accordingly. Numeric values are coerced so
+// express-rate-limit always receives a number. TRUST_PROXY=true is rejected because
+// trusting every proxy would allow X-Forwarded-For spoofing.
+app.set('trust proxy', resolveTrustProxy());
 app.use(cors(buildCorsOptions(process.env.ALLOWED_ORIGINS)));
 app.use(express.json());
 

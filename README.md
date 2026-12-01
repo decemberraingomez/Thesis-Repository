@@ -111,6 +111,7 @@ Run every command from the **project root**, not from inside `server/`.
    ```
    MONGODB_URI=your-mongodb-atlas-connection-string
    PORT=3000
+   TRUST_PROXY=1
    ADMIN_EMAIL=admin@example.edu
    ADMIN_PASSWORD=replace-with-strong-bootstrap-password
    ADMIN_NAME=Library Administrator
@@ -167,6 +168,41 @@ npm run test:server          # server unit/integration tests
 
 The API listens on `PORT` from `.env` (defaults to `3000`). Render injects its own
 `PORT` value at deploy time, so no code change is needed between local and production.
+
+### Reverse proxy and client IP (`TRUST_PROXY`)
+
+The API assumes one proxy hop, per Render's documentation. `X-Render-Origin-Server:
+Render` and `Server: cloudflare` show that requests traverse Render's edge and
+Cloudflare, but a local header test cannot prove how many of those proxies append to
+`X-Forwarded-For` in production. Because of that assumption, the API sets
+`app.set('trust proxy', 1)` by default (configurable through `TRUST_PROXY`, see
+`server/src/config/trustProxy.js`). Express peels off the one assumed trusted proxy hop
+and resolves `req.ip` to the rightmost `X-Forwarded-For` entry, which is the real client
+IP that Render appends. If both Cloudflare and Render append hops in production,
+`TRUST_PROXY` can be tuned to match the real topology.
+
+> **Warning:** setting `TRUST_PROXY=0` behind Render's reverse proxy makes `req.ip`
+> resolve to Render's proxy IP, so every client shares a single login rate-limit bucket
+> and 10 failed logins from anyone lock out every user.
+
+This is what keeps the login rate limiter safe:
+
+- No client header: Render sends `X-Forwarded-For: <real-client-ip>`, so `req.ip` is
+  `<real-client-ip>`.
+- Client tries to spoof `X-Forwarded-For: 1.2.3.4`: Render appends the real IP, giving
+  `1.2.3.4, <real-client-ip>`. With `trust proxy = 1` Express still selects the
+  rightmost `<real-client-ip>`, so the spoofed prefix is ignored and rotating prefixes
+  cannot bypass the limiter.
+- A genuinely different client IP gets its own bucket and is not locked out by another
+  client's failed attempts.
+
+Numeric `TRUST_PROXY` values are coerced to numbers (so `express-rate-limit` never
+receives a numeric string); named Express presets such as `loopback` are also accepted.
+`TRUST_PROXY=false` maps to `0`, and `TRUST_PROXY=true` is rejected with a descriptive
+configuration error because trusting every proxy allows `X-Forwarded-For` spoofing.
+Only raise the hop count if the proxy topology actually changes. No temporary IP
+diagnostic routes or debug logging are shipped; proxy behavior is covered by the
+automated tests in `server/src/routes/auth.trustProxy.test.js`.
 
 ## API endpoints
 
