@@ -12,9 +12,11 @@ import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 import { ThesisCard } from '../../components/thesis-card/thesis-card';
 import { Thesis, THESIS_CATEGORIES, THESIS_STATUSES } from '../../models/thesis.model';
 import { AuthService } from '../../services/auth.service';
-import { ThesisService, ThesisSort } from '../../services/thesis.service';
+import { ThesisQuery, ThesisService, ThesisSort } from '../../services/thesis.service';
 
 const SEARCH_DEBOUNCE_MS = 300;
+const MIN_FILTER_YEAR = 2000;
+const MAX_FILTER_YEAR = new Date().getFullYear() + 1;
 
 @Component({
   selector: 'app-theses-list',
@@ -31,6 +33,10 @@ export class ThesesList implements OnInit {
 
   protected readonly categories = THESIS_CATEGORIES;
   protected readonly statuses = THESIS_STATUSES;
+  protected readonly availableYears = Array.from(
+    { length: MAX_FILTER_YEAR - MIN_FILTER_YEAR + 1 },
+    (_, index) => MAX_FILTER_YEAR - index
+  );
 
   protected readonly theses = signal<Thesis[]>([]);
   protected readonly loading = signal(true);
@@ -39,6 +45,7 @@ export class ThesesList implements OnInit {
   protected readonly query = signal('');
   protected readonly category = signal('');
   protected readonly status = signal('');
+  protected readonly selectedYear = signal('');
   protected readonly sort = signal<ThesisSort>('newest');
   protected readonly pendingDelete = signal<Thesis | null>(null);
   protected readonly deleting = signal(false);
@@ -47,7 +54,11 @@ export class ThesesList implements OnInit {
   private readonly reload = new Subject<void>();
 
   protected readonly hasFilters = computed(
-    () => this.query().trim() !== '' || this.category() !== '' || this.status() !== ''
+    () =>
+      this.query().trim() !== '' ||
+      this.category() !== '' ||
+      this.status() !== '' ||
+      this.selectedYear() !== ''
   );
 
   protected readonly deleteDialogOpen = computed(() => this.pendingDelete() !== null);
@@ -90,9 +101,16 @@ export class ThesesList implements OnInit {
 
   ngOnInit(): void {
     const initialTerm = this.route.snapshot.queryParamMap.get('q') ?? '';
+    const initialYear = this.normalizeYearFilter(
+      this.route.snapshot.queryParamMap.get('year')
+    );
 
     if (initialTerm) {
       this.query.set(initialTerm);
+    }
+
+    if (initialYear) {
+      this.selectedYear.set(initialYear);
     }
 
     this.loadTheses();
@@ -101,10 +119,21 @@ export class ThesesList implements OnInit {
       .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
         const term = params.get('q') ?? '';
+        const year = this.normalizeYearFilter(params.get('year'));
+        const termChanged = term !== this.query().trim();
+        const yearChanged = year !== this.selectedYear();
 
-        if (term !== this.query().trim()) {
+        if (termChanged) {
           this.query.set(term);
           this.searchInput.next(term);
+        }
+
+        if (yearChanged) {
+          this.selectedYear.set(year);
+
+          if (!termChanged) {
+            this.loadTheses();
+          }
         }
       });
   }
@@ -141,6 +170,16 @@ export class ThesesList implements OnInit {
     }
   }
 
+  protected onYearChange(event: Event): void {
+    const target = event.target;
+
+    if (target instanceof HTMLSelectElement) {
+      this.selectedYear.set(this.normalizeYearFilter(target.value));
+      this.syncUrl();
+      this.loadTheses();
+    }
+  }
+
   protected onSortChange(event: Event): void {
     const target = event.target;
 
@@ -154,8 +193,8 @@ export class ThesesList implements OnInit {
     this.query.set('');
     this.category.set('');
     this.status.set('');
+    this.selectedYear.set('');
     this.syncUrl(true);
-    this.searchInput.next('');
     this.loadTheses();
   }
 
@@ -211,21 +250,45 @@ export class ThesesList implements OnInit {
     });
   }
 
-  private currentQuery() {
-    return {
+  private currentQuery(): ThesisQuery {
+    const query: ThesisQuery = {
       search: this.query(),
       category: this.category(),
       status: this.status(),
       sort: this.sort(),
     };
+    const year = this.normalizeYearFilter(this.selectedYear());
+
+    if (year) {
+      query.year = Number(year);
+    }
+
+    return query;
+  }
+
+  private normalizeYearFilter(value: string | null): string {
+    const normalized = value?.trim() ?? '';
+
+    if (!/^\d{4}$/.test(normalized)) {
+      return '';
+    }
+
+    const parsedYear = Number(normalized);
+
+    if (parsedYear < MIN_FILTER_YEAR || parsedYear > MAX_FILTER_YEAR) {
+      return '';
+    }
+
+    return String(parsedYear);
   }
 
   private syncUrl(clearQuery = false): void {
     const term = clearQuery ? '' : this.query().trim();
+    const year = clearQuery ? '' : this.selectedYear();
 
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { q: term || null },
+      queryParams: { q: term || null, year: year || null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

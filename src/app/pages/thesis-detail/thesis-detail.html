@@ -1,6 +1,7 @@
 <!--
   Author: Jezreel M. Onos
-  Date: November 19, 2026
+  Co-author: December Rain Gomez
+  Date: November 30, 2026
   Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
 -->
 
@@ -37,6 +38,9 @@
             >
               {{ record.status }}
             </span>
+            @if (record.status === 'Under Review') {
+              <span class="badge badge--review">Needs review</span>
+            }
           </div>
           <h1 class="detail__title">{{ record.title }}</h1>
           <p class="detail__meta">
@@ -58,6 +62,17 @@
           <p class="detail__abstract">{{ record.abstract }}</p>
         </section>
 
+        @if (record.keywords && record.keywords.length > 0) {
+          <section class="detail__section">
+            <h2 class="detail__heading">Keywords</h2>
+            <ul class="keyword-list">
+              @for (keyword of record.keywords; track keyword) {
+                <li class="keyword-chip">{{ keyword }}</li>
+              }
+            </ul>
+          </section>
+        }
+
         <section class="detail__section">
           <h2 class="detail__heading">Record details</h2>
           <dl class="meta-grid">
@@ -65,6 +80,12 @@
               <dt class="meta-item__label">Adviser</dt>
               <dd class="meta-item__value">{{ record.adviser }}</dd>
             </div>
+            @if (record.department) {
+              <div class="meta-item">
+                <dt class="meta-item__label">Department</dt>
+                <dd class="meta-item__value">{{ record.department }}</dd>
+              </div>
+            }
             <div class="meta-item">
               <dt class="meta-item__label">Publication year</dt>
               <dd class="meta-item__value">{{ record.year }}</dd>

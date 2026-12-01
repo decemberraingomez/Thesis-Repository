@@ -73,12 +73,21 @@ immediately invalidates existing sessions.
 Angular (port 4200)  --HTTP/JSON-->  Express API (port 3000)  --Mongoose-->  MongoDB Atlas
 ```
 
+### Frontend API configuration
+
+`src/environments/environment.ts` is the production environment and sets `apiBaseUrl` to the
+deployed Render API. `src/environments/environment.development.ts` sets it to
+`http://localhost:3000/api` for `ng serve` and tests through Angular `fileReplacements`.
+Production builds always use the Render URL regardless of the frontend hostname (Vercel
+preview URL or custom domain), so no `.vercel.app` hostname sniffing is required.
+
 ## Project structure
 
 ```
 src/app/models/        Thesis interface
 src/app/services/      ThesisService (all HTTP calls)
 src/app/pages/         page components
+src/environments/      Angular production/development API configuration
 backend/models/        Mongoose Thesis and AdminUser schemas
 backend/seeds/         seed script (10 sample theses)
 server/src/auth/       token signing, scrypt password hashing, bootstrap seed
@@ -102,16 +111,27 @@ Run every command from the **project root**, not from inside `server/`.
    ```
    MONGODB_URI=your-mongodb-atlas-connection-string
    PORT=3000
+   TRUST_PROXY=1
    ADMIN_EMAIL=admin@example.edu
    ADMIN_PASSWORD=replace-with-strong-bootstrap-password
    ADMIN_NAME=Library Administrator
    AUTH_SECRET=replace-with-a-strong-random-secret
+   ALLOWED_ORIGINS=http://localhost:4200,http://127.0.0.1:4200,https://thesis-repository.vercel.app
    ```
 
    `.env` is git-ignored. Never commit it. Replace every placeholder with your own values;
    the admin values are used only for the one-time MongoDB bootstrap, and `AUTH_SECRET` is
    mandatory. After the first startup, manage the admin through the app or
    `npm run admin:reset -- <email> <newPassword>`.
+
+  `ALLOWED_ORIGINS` is a comma-separated CORS allowlist. Whitespace and trailing slashes
+  are normalized. If it is unset or empty, the API falls back to `http://localhost:4200`,
+  `http://127.0.0.1:4200`, and `https://thesis-repository.vercel.app`. Exact entries are
+  supplemented automatically by the scoped project preview pattern
+  `https://thesis-repository*-rainicie.vercel.app`, so PR review previews work without
+  weakening the allowlist to every Vercel site. Set `ALLOWED_ORIGINS` explicitly on Render
+  for the deployed frontend domain. Requests without an `Origin` header are allowed for
+  same-origin, CLI, and server-to-server health checks.
 
 3. (Optional) Load the 10 sample theses. **This deletes all existing theses first.**
 
@@ -143,11 +163,46 @@ Run these from the project root before opening a pull request:
 npm run build:backend        # compile the Mongoose models and seed script
 npm run build                # production Angular build
 npm test -- --watch=false    # Angular unit/component tests
-npm run test:server          # token signing/verification unit tests
+npm run test:server          # server unit/integration tests
 ```
 
 The API listens on `PORT` from `.env` (defaults to `3000`). Render injects its own
 `PORT` value at deploy time, so no code change is needed between local and production.
+
+### Reverse proxy and client IP (`TRUST_PROXY`)
+
+The API assumes one proxy hop, per Render's documentation. `X-Render-Origin-Server:
+Render` and `Server: cloudflare` show that requests traverse Render's edge and
+Cloudflare, but a local header test cannot prove how many of those proxies append to
+`X-Forwarded-For` in production. Because of that assumption, the API sets
+`app.set('trust proxy', 1)` by default (configurable through `TRUST_PROXY`, see
+`server/src/config/trustProxy.js`). Express peels off the one assumed trusted proxy hop
+and resolves `req.ip` to the rightmost `X-Forwarded-For` entry, which is the real client
+IP that Render appends. If both Cloudflare and Render append hops in production,
+`TRUST_PROXY` can be tuned to match the real topology.
+
+> **Warning:** setting `TRUST_PROXY=0` behind Render's reverse proxy makes `req.ip`
+> resolve to Render's proxy IP, so every client shares a single login rate-limit bucket
+> and 10 failed logins from anyone lock out every user.
+
+This is what keeps the login rate limiter safe:
+
+- No client header: Render sends `X-Forwarded-For: <real-client-ip>`, so `req.ip` is
+  `<real-client-ip>`.
+- Client tries to spoof `X-Forwarded-For: 1.2.3.4`: Render appends the real IP, giving
+  `1.2.3.4, <real-client-ip>`. With `trust proxy = 1` Express still selects the
+  rightmost `<real-client-ip>`, so the spoofed prefix is ignored and rotating prefixes
+  cannot bypass the limiter.
+- A genuinely different client IP gets its own bucket and is not locked out by another
+  client's failed attempts.
+
+Numeric `TRUST_PROXY` values are coerced to numbers (so `express-rate-limit` never
+receives a numeric string); named Express presets such as `loopback` are also accepted.
+`TRUST_PROXY=false` maps to `0`, and `TRUST_PROXY=true` is rejected with a descriptive
+configuration error because trusting every proxy allows `X-Forwarded-For` spoofing.
+Only raise the hop count if the proxy topology actually changes. No temporary IP
+diagnostic routes or debug logging are shipped; proxy behavior is covered by the
+automated tests in `server/src/routes/auth.trustProxy.test.js`.
 
 ## API endpoints
 

@@ -48,8 +48,5 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 
-# Vibe Code Gods
-.commandcode/
-
 # Backend build output
 /backend/dist
