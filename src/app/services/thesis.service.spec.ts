@@ -1,14 +1,22 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 18, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { environment } from '../../environments/environment';
 import { Thesis } from '../models/thesis.model';
-import { API_BASE_URL, resolveApiBaseUrl, ThesisInput, ThesisService } from './thesis.service';
+import {
+  API_BASE_URL,
+  resolveApiBaseUrl,
+  ThesisInput,
+  ThesisService,
+  ThesisStatusSummary,
+} from './thesis.service';
 
 const sampleThesis: Thesis = {
   _id: '65f1d1f1f1f1f1f1f1f1f1f1',
@@ -17,6 +25,8 @@ const sampleThesis: Thesis = {
   authors: ['Jezreel Onos'],
   adviser: 'Engr. R. Santos',
   year: 2026,
+  department: 'School of Information Technology',
+  keywords: ['thesis indexing', 'search engine'],
   category: 'Software Engineering',
   status: 'Published',
   defenseDate: '2026-05-15T00:00:00.000Z',
@@ -28,32 +38,37 @@ const samplePayload: ThesisInput = {
   authors: sampleThesis.authors,
   adviser: sampleThesis.adviser,
   year: sampleThesis.year,
+  department: sampleThesis.department,
+  keywords: sampleThesis.keywords,
   category: sampleThesis.category,
   status: sampleThesis.status,
   defenseDate: sampleThesis.defenseDate as string,
 };
 
 describe('resolveApiBaseUrl', () => {
-  const localApi = 'http://localhost:3000/api';
+  const developmentApi = 'http://localhost:3000/api';
   const productionApi = 'https://thesis-repository.onrender.com/api';
 
-  it('uses the local API for loopback, IPv6, LAN, and machine hostnames', () => {
-    ['localhost', '127.0.0.1', '[::1]', '192.168.1.25', 'isen-desktop'].forEach((hostname) => {
-      expect(resolveApiBaseUrl(hostname)).toBe(localApi);
-    });
+  it('loads the development environment during tests', () => {
+    expect(environment.production).toBe(false);
+    expect(environment.apiBaseUrl).toBe(developmentApi);
   });
 
-  it('uses the production API only for Vercel frontend hostnames', () => {
-    expect(resolveApiBaseUrl('thesis-repository.vercel.app')).toBe(productionApi);
-    expect(
-      resolveApiBaseUrl(
-        'thesis-repository-git-refactor-consolidate-non-8da1d8-rainicie.vercel.app'
-      )
-    ).toBe(productionApi);
+  it('uses the configured development API URL and normalizes trailing slashes', () => {
+    expect(resolveApiBaseUrl(developmentApi)).toBe(developmentApi);
+    expect(resolveApiBaseUrl(`${developmentApi}/`)).toBe(developmentApi);
+    expect(resolveApiBaseUrl(`${developmentApi}//`)).toBe(developmentApi);
+    expect(API_BASE_URL).toBe(resolveApiBaseUrl(environment.apiBaseUrl));
   });
 
-  it('keeps the default test hostname on the local API', () => {
-    expect(API_BASE_URL).toBe(localApi);
+  it('normalizes the configured production API URL without browser hostname checks', () => {
+    expect(resolveApiBaseUrl(productionApi)).toBe(productionApi);
+    expect(resolveApiBaseUrl(`${productionApi}/`)).toBe(productionApi);
+  });
+
+  it('falls back to localhost only when the configured URL is empty', () => {
+    expect(resolveApiBaseUrl('')).toBe(developmentApi);
+    expect(resolveApiBaseUrl('   ')).toBe(developmentApi);
   });
 });
 
@@ -157,6 +172,29 @@ describe('ThesisService', () => {
     request.flush({ message: 'Thesis deleted' }, { status: 200, statusText: 'OK' });
 
     expect(completed).toBe(true);
+  });
+
+  it('fetches the status summary from GET /api/theses/summary', () => {
+    const summary: ThesisStatusSummary = {
+      total: 3,
+      statuses: [
+        { status: 'Under Review', count: 1 },
+        { status: 'Approved', count: 2 },
+        { status: 'Published', count: 0 },
+        { status: 'Archived', count: 0 },
+      ],
+    };
+    let result: ThesisStatusSummary | null = null;
+
+    service.getStatusSummary().subscribe((data) => {
+      result = data;
+    });
+
+    const request = httpTesting.expectOne(`${API_BASE_URL}/theses/summary`);
+    expect(request.request.method).toBe('GET');
+    request.flush(summary);
+
+    expect(result).toEqual(summary);
   });
 
   it('formats API validation errors for display', () => {

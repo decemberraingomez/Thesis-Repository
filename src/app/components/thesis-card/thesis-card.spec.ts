@@ -1,6 +1,7 @@
 /**
  * Author: Andrada, Jim Magnus C.
- * Date: November 25, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
@@ -20,6 +21,11 @@ const sampleThesis: Thesis = {
   status: 'Published',
   defenseDate: '2026-05-15T00:00:00.000Z',
 };
+
+const findNeedsReviewBadge = (host: HTMLElement): HTMLElement | undefined =>
+  Array.from(host.querySelectorAll<HTMLElement>('.badge')).find(
+    (badge) => badge.textContent?.trim() === 'Needs review'
+  );
 
 const configure = (): void => {
   TestBed.configureTestingModule({
@@ -118,5 +124,30 @@ describe('ThesisCard', () => {
       ?.click();
 
     expect(emitted.length).toBe(0);
+  });
+
+  it('shows the needs review badge for a thesis under review', () => {
+    configure();
+
+    const fixture = TestBed.createComponent(ThesisCard);
+    fixture.componentRef.setInput('thesis', { ...sampleThesis, status: 'Under Review' });
+    fixture.detectChanges();
+
+    const badge = findNeedsReviewBadge(fixture.nativeElement as HTMLElement);
+
+    expect(badge).toBeDefined();
+    expect(badge?.classList).toContain('badge--review');
+  });
+
+  it('hides the needs review badge for statuses other than under review', () => {
+    configure();
+
+    for (const status of ['Approved', 'Published', 'Archived'] as const) {
+      const fixture = TestBed.createComponent(ThesisCard);
+      fixture.componentRef.setInput('thesis', { ...sampleThesis, status });
+      fixture.detectChanges();
+
+      expect(findNeedsReviewBadge(fixture.nativeElement as HTMLElement)).toBeUndefined();
+    }
   });
 });

@@ -1,12 +1,14 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 25, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { ThesisService, ThesisStatusSummary } from '../../services/thesis.service';
 
 @Component({
   selector: 'app-landing',
@@ -14,10 +16,20 @@ import { Router } from '@angular/router';
   styleUrl: './landing.css',
   templateUrl: './landing.html',
 })
-export class Landing {
+export class Landing implements OnInit {
   private readonly router = inject(Router);
+  private readonly thesisService = inject(ThesisService);
 
   protected readonly query = signal('');
+  protected readonly summary = signal<ThesisStatusSummary | null>(null);
+  protected readonly summaryError = signal('');
+
+  ngOnInit(): void {
+    this.thesisService.getStatusSummary().subscribe({
+      next: (summary) => this.summary.set(summary),
+      error: () => this.summaryError.set('The status summary is unavailable right now.'),
+    });
+  }
 
   protected onSearchInput(event: Event): void {
     const target = event.target;

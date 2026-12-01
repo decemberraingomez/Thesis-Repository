@@ -1,6 +1,6 @@
 <!--
   Author: Jezreel M. Onos
-  Date: November 25, 2026
+  Date: November 28, 2026
   Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
 -->
 
@@ -37,7 +37,7 @@
       <input
         class="input"
         type="search"
-        placeholder="Search by title, abstract, or author"
+        placeholder="Search by title, abstract, author, department, or keyword"
         [value]="query()"
         (input)="onSearchInput($event)"
       />
@@ -55,6 +55,24 @@
           <option value="">All categories</option>
           @for (option of categories; track option) {
             <option [value]="option">{{ option }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="filter">
+        <span class="filter__label">Year</span>
+        <select
+          id="year"
+          class="input filter__select"
+          aria-label="Filter by year"
+          [value]="selectedYear()"
+          (change)="onYearChange($event)"
+        >
+          <option value="" [selected]="selectedYear() === ''">All years</option>
+          @for (option of availableYears; track option) {
+            <option [value]="option" [selected]="option.toString() === selectedYear()">
+              {{ option }}
+            </option>
           }
         </select>
       </label>

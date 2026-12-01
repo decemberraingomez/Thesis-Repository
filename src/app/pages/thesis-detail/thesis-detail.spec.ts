@@ -1,6 +1,7 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 19, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
@@ -40,6 +41,77 @@ const sampleThesis: Thesis = {
   category: 'Artificial Intelligence',
   status: 'Archived',
   defenseDate: '2025-04-18T00:00:00.000Z',
+};
+
+const findNeedsReviewBadge = (host: HTMLElement): HTMLElement | undefined =>
+  Array.from(host.querySelectorAll<HTMLElement>('.badge')).find(
+    (badge) => badge.textContent?.trim() === 'Needs review'
+  );
+
+const renderDetail = (thesis: Thesis): HTMLElement => {
+  TestBed.configureTestingModule({
+    imports: [ThesisDetail],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            paramMap: convertToParamMap({ id: thesis._id as string }),
+          },
+        },
+      },
+    ],
+  });
+
+  const fixture = TestBed.createComponent(ThesisDetail);
+  const http = TestBed.inject(HttpTestingController);
+
+  fixture.detectChanges();
+  http.expectOne(`http://localhost:3000/api/theses/${thesis._id}`).flush(thesis);
+  fixture.detectChanges();
+  http.verify();
+
+  return fixture.nativeElement as HTMLElement;
+};
+
+const startDelete = () => {
+  TestBed.configureTestingModule({
+    imports: [ThesisDetail],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            paramMap: convertToParamMap({ id: sampleThesis._id as string }),
+          },
+        },
+      },
+    ],
+  });
+
+  const fixture = TestBed.createComponent(ThesisDetail);
+  const http = TestBed.inject(HttpTestingController);
+  const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+  fixture.detectChanges();
+  http.expectOne(`http://localhost:3000/api/theses/${sampleThesis._id}`).flush(sampleThesis);
+  fixture.detectChanges();
+
+  const host = fixture.nativeElement as HTMLElement;
+  host.querySelector<HTMLButtonElement>('.action-stack .btn--danger')?.click();
+  fixture.detectChanges();
+  host.querySelectorAll<HTMLButtonElement>('.dialog__button')[1].click();
+  fixture.detectChanges();
+
+  const deleteRequest = http.expectOne(`http://localhost:3000/api/theses/${sampleThesis._id}`);
+
+  return { fixture, http, navigateSpy, deleteRequest };
 };
 
 describe('ThesisDetail', () => {
@@ -114,6 +186,65 @@ describe('ThesisDetail', () => {
     vi.runAllTimers();
     expect(navigateSpy).toHaveBeenCalledWith(['/theses']);
 
+    http.verify();
+  });
+
+  it('shows the needs review badge for a thesis under review', () => {
+    const host = renderDetail({ ...sampleThesis, status: 'Under Review' });
+
+    expect(findNeedsReviewBadge(host)).toBeDefined();
+  });
+
+  it('hides the needs review badge for statuses other than under review', () => {
+    const host = renderDetail(sampleThesis);
+
+    expect(sampleThesis.status).toBe('Archived');
+    expect(findNeedsReviewBadge(host)).toBeUndefined();
+  });
+
+  it('renders the department and keyword chips when provided', () => {
+    const host = renderDetail({
+      ...sampleThesis,
+      department: 'School of Information Technology',
+      keywords: ['computer vision', 'convolutional neural networks'],
+    });
+
+    expect(host.textContent).toContain('School of Information Technology');
+
+    const chips = Array.from(host.querySelectorAll<HTMLElement>('.keyword-chip')).map((chip) =>
+      chip.textContent?.trim()
+    );
+
+    expect(chips).toEqual(['computer vision', 'convolutional neural networks']);
+  });
+
+  it('omits the department and keyword chips for records without them', () => {
+    const host = renderDetail(sampleThesis);
+
+    expect(host.textContent).not.toContain('Department');
+    expect(host.querySelectorAll('.keyword-chip').length).toBe(0);
+  });
+
+  it('cancels the redirect when the page is left before the timer fires', () => {
+    const { fixture, http, navigateSpy, deleteRequest } = startDelete();
+
+    deleteRequest.flush({ message: 'Thesis deleted' }, { status: 200, statusText: 'OK' });
+    fixture.detectChanges();
+    fixture.destroy();
+    vi.runAllTimers();
+
+    expect(navigateSpy).not.toHaveBeenCalled();
+    http.verify();
+  });
+
+  it('does not redirect when the page is left while the delete is in flight', () => {
+    const { fixture, http, navigateSpy, deleteRequest } = startDelete();
+
+    fixture.destroy();
+    deleteRequest.flush({ message: 'Thesis deleted' }, { status: 200, statusText: 'OK' });
+    vi.runAllTimers();
+
+    expect(navigateSpy).not.toHaveBeenCalled();
     http.verify();
   });
 });

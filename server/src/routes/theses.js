@@ -1,6 +1,7 @@
 /**
  * Author: Jezreel M. Onos
- * Date: November 19, 2026
+ * Co-author: December Rain Gomez
+ * Date: November 30, 2026
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
@@ -10,6 +11,7 @@ const {
   Thesis,
   THESIS_CATEGORIES,
   THESIS_STATUSES,
+  buildDuplicateKey,
 } = require('../../../backend/dist/models/Thesis.js');
 const { requireAdmin } = require('../middleware/requireAdmin');
 
@@ -18,6 +20,72 @@ const router = express.Router();
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
+
+const hasField = (payload, field) => Object.prototype.hasOwnProperty.call(payload, field);
+
+const DUPLICATE_THESIS_MESSAGE =
+  'A duplicate thesis record with the same title, authors, and year already exists.';
+
+const sendDuplicateConflict = (res) =>
+  res.status(409).json({ message: DUPLICATE_THESIS_MESSAGE, field: 'title' });
+
+const isDuplicateKeyError = (error) => Boolean(error && error.code === 11000);
+
+const findDuplicateThesis = (duplicateKey, excludeId) => {
+  const filter = { duplicateKey };
+
+  if (excludeId) {
+    filter._id = { $ne: excludeId };
+  }
+
+  return Thesis.findOne(filter).select('_id').exec();
+};
+
+const MAX_DEPARTMENT_LENGTH = 120;
+const MAX_KEYWORDS = 15;
+const MAX_KEYWORD_LENGTH = 40;
+
+const isKeywordsInput = (value) =>
+  typeof value === 'string' ||
+  (Array.isArray(value) && value.every((item) => typeof item === 'string'));
+
+const normalizeKeywords = (value) => {
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+  const seen = new Set();
+  const keywords = [];
+
+  items.forEach((item) => {
+    const keyword = item.trim().replace(/\s+/g, ' ');
+    const key = keyword.toLowerCase();
+
+    if (keyword.length > 0 && !seen.has(key)) {
+      seen.add(key);
+      keywords.push(keyword);
+    }
+  });
+
+  return keywords;
+};
+
+const normalizeThesisPayload = (payload) => {
+  const normalized = { ...payload };
+
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'department') &&
+    typeof payload.department === 'string'
+  ) {
+    normalized.department = payload.department.trim();
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'keywords') &&
+    isKeywordsInput(payload.keywords)
+  ) {
+    normalized.keywords = normalizeKeywords(payload.keywords);
+  }
+
+  return normalized;
+};
 
 const isValidYear = (value) => {
   const currentYear = new Date().getFullYear();
@@ -63,6 +131,30 @@ const validateThesisPayload = (payload, isPartial = false) => {
   if (!isPartial || has('year')) {
     if (!isValidYear(payload.year)) {
       errors.push(`Year must be a whole number between 2000 and ${new Date().getFullYear() + 1}`);
+    }
+  }
+
+  if (has('department')) {
+    if (typeof payload.department !== 'string') {
+      errors.push('Department must be a string');
+    } else if (payload.department.trim().length > MAX_DEPARTMENT_LENGTH) {
+      errors.push('Department must not exceed 120 characters.');
+    }
+  }
+
+  if (has('keywords')) {
+    if (!isKeywordsInput(payload.keywords)) {
+      errors.push('Keywords must be a comma-separated string or an array of strings');
+    } else {
+      const keywords = normalizeKeywords(payload.keywords);
+
+      if (keywords.length > MAX_KEYWORDS) {
+        errors.push('A maximum of 15 keywords is allowed.');
+      }
+
+      if (keywords.some((keyword) => keyword.length > MAX_KEYWORD_LENGTH)) {
+        errors.push('Each keyword must not exceed 40 characters.');
+      }
     }
   }
 
@@ -124,7 +216,15 @@ router.get('/', async (req, res, next) => {
 
     if (search) {
       const pattern = new RegExp(escapeRegExp(String(search).trim()), 'i');
-      filter.$or = [{ title: pattern }, { abstract: pattern }, { authors: pattern }];
+      filter.$or = [
+        { title: pattern },
+        { abstract: pattern },
+        { authors: pattern },
+        { adviser: pattern },
+        { category: pattern },
+        { department: pattern },
+        { keywords: pattern },
+      ];
     }
 
     const theses = await Thesis.find(filter)
@@ -136,17 +236,45 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+router.get('/summary', async (req, res, next) => {
+  try {
+    const groups = await Thesis.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]);
+    const countByStatus = new Map(groups.map((group) => [group._id, group.count]));
+    const statuses = THESIS_STATUSES.map((status) => ({
+      status,
+      count: countByStatus.get(status) ?? 0,
+    }));
+    const total = statuses.reduce((sum, item) => sum + item.count, 0);
+
+    return res.status(200).json({ total, statuses });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.post('/', requireAdmin, async (req, res, next) => {
   try {
-    const validationErrors = validateThesisPayload(req.body);
+    const payload = normalizeThesisPayload(req.body);
+    const validationErrors = validateThesisPayload(payload);
 
     if (validationErrors.length > 0) {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.create(req.body);
+    const duplicateKey = buildDuplicateKey(payload);
+    const duplicate = await findDuplicateThesis(duplicateKey);
+
+    if (duplicate) {
+      return sendDuplicateConflict(res);
+    }
+
+    const thesis = await Thesis.create({ ...payload, duplicateKey });
     return res.status(201).json(thesis);
   } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return sendDuplicateConflict(res);
+    }
+
     return next(error);
   }
 });
@@ -175,16 +303,38 @@ const updateThesis = async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid thesis id' });
     }
 
-    const validationErrors = validateThesisPayload(req.body, true);
+    const payload = normalizeThesisPayload(req.body);
+    const validationErrors = validateThesisPayload(payload, true);
 
     if (validationErrors.length > 0) {
       return res.status(400).json({ message: 'Validation failed', errors: validationErrors });
     }
 
-    const thesis = await Thesis.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
+    const existing = await Thesis.findById(req.params.id);
+
+    if (!existing) {
+      return sendNotFound(res);
+    }
+
+    const duplicateKey = buildDuplicateKey({
+      title: hasField(payload, 'title') ? payload.title : existing.title,
+      authors: hasField(payload, 'authors') ? payload.authors : existing.authors,
+      year: hasField(payload, 'year') ? payload.year : existing.year,
     });
+    const duplicate = await findDuplicateThesis(duplicateKey, req.params.id);
+
+    if (duplicate) {
+      return sendDuplicateConflict(res);
+    }
+
+    const thesis = await Thesis.findByIdAndUpdate(
+      req.params.id,
+      { ...payload, duplicateKey },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
 
     if (!thesis) {
       return sendNotFound(res);
@@ -192,6 +342,10 @@ const updateThesis = async (req, res, next) => {
 
     return res.status(200).json(thesis);
   } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return sendDuplicateConflict(res);
+    }
+
     return next(error);
   }
 };
