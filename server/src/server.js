@@ -13,6 +13,7 @@ const mongoose = require('mongoose');
 const { Thesis, buildDuplicateKey } = require('../../backend/dist/models/Thesis.js');
 const { seedBootstrapAdmin } = require('./auth/bootstrapAdmin');
 const { assertAuthSecret } = require('./auth/token');
+const { resolveTrustProxy } = require('./config/trustProxy');
 const { buildCorsOptions } = require('./middleware/cors');
 const { errorHandler } = require('./middleware/errorHandler');
 const { initializeThesisIndexes } = require('./models/thesisIndexes');
@@ -22,7 +23,11 @@ const thesisRoutes = require('./routes/theses');
 const app = express();
 const port = Number(process.env.PORT) || 3000;
 
-app.set('trust proxy', 1);
+// Render forwards traffic through a single edge proxy hop, so trusting 1 hop
+// resolves req.ip to the rightmost X-Forwarded-For entry (the real client IP)
+// and defeats client-supplied spoofed prefixes. Override with TRUST_PROXY if the
+// topology changes; numeric values are coerced so express-rate-limit gets a number.
+app.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
 app.use(cors(buildCorsOptions(process.env.ALLOWED_ORIGINS)));
 app.use(express.json());
 
