@@ -146,6 +146,11 @@ test('thesis metadata validation', async (t) => {
   await t.test('normalizes valid metadata and preserves comma-containing keywords', async (t) => {
     let createdPayload = null;
     patchModel(t, {
+      findOne: () => ({
+        select: () => ({
+          exec: async () => null,
+        }),
+      }),
       create: async (payload) => {
         createdPayload = payload;
         return { ...payload, _id: THESIS_ID };

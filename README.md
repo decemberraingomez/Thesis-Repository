@@ -73,12 +73,21 @@ immediately invalidates existing sessions.
 Angular (port 4200)  --HTTP/JSON-->  Express API (port 3000)  --Mongoose-->  MongoDB Atlas
 ```
 
+### Frontend API configuration
+
+`src/environments/environment.ts` is the production environment and sets `apiBaseUrl` to the
+deployed Render API. `src/environments/environment.development.ts` sets it to
+`http://localhost:3000/api` for `ng serve` and tests through Angular `fileReplacements`.
+Production builds always use the Render URL regardless of the frontend hostname (Vercel
+preview URL or custom domain), so no `.vercel.app` hostname sniffing is required.
+
 ## Project structure
 
 ```
 src/app/models/        Thesis interface
 src/app/services/      ThesisService (all HTTP calls)
 src/app/pages/         page components
+src/environments/      Angular production/development API configuration
 backend/models/        Mongoose Thesis and AdminUser schemas
 backend/seeds/         seed script (10 sample theses)
 server/src/auth/       token signing, scrypt password hashing, bootstrap seed
