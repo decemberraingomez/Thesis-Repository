@@ -10,9 +10,12 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const { Thesis, buildDuplicateKey } = require('../../backend/dist/models/Thesis.js');
 const { seedBootstrapAdmin } = require('./auth/bootstrapAdmin');
 const { assertAuthSecret } = require('./auth/token');
+const { buildCorsOptions } = require('./middleware/cors');
 const { errorHandler } = require('./middleware/errorHandler');
+const { initializeThesisIndexes } = require('./models/thesisIndexes');
 const authRoutes = require('./routes/auth');
 const thesisRoutes = require('./routes/theses');
 
@@ -20,12 +23,7 @@ const app = express();
 const port = Number(process.env.PORT) || 3000;
 
 app.set('trust proxy', 1);
-app.use(
-  cors({
-    origin: true,
-    allowedHeaders: ['Content-Type', 'Authorization'],
-  })
-);
+app.use(cors(buildCorsOptions(process.env.ALLOWED_ORIGINS)));
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
@@ -43,6 +41,12 @@ const startServer = async () => {
 
     await mongoose.connect(process.env.MONGODB_URI);
     console.log('Connected to MongoDB');
+
+    try {
+      await initializeThesisIndexes({ Thesis, buildDuplicateKey });
+    } catch (error) {
+      console.warn('Thesis index initialization skipped:', error.message);
+    }
 
     const bootstrap = await seedBootstrapAdmin();
 
