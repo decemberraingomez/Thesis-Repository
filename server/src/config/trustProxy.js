@@ -4,13 +4,17 @@
  * Assignment Title: CSAPPD1 Final Project - Thesis Repository Search Engine
  */
 
-const DEFAULT_TRUST_PROXY_HOPS = 1;
+// Verified against the live production Render deployment on December 2, 2026:
+// X-Forwarded-For carried three hops (real client, Cloudflare edge, Render internal),
+// so three trusted hops resolve req.ip to the first untrusted address (the real client
+// IP when 3 proxy hops precede the app).
+const DEFAULT_TRUST_PROXY_HOPS = 3;
 
 const TRUST_ALL_PROXIES_ERROR =
   'Invalid TRUST_PROXY="true": trusting all proxies allows X-Forwarded-For spoofing. ' +
-  'Specify an explicit hop count (e.g., 1) or trusted subnet.';
+  'Specify an explicit hop count (e.g., 3) or trusted subnet.';
 
-const resolveTrustProxy = (rawValue = process.env.TRUST_PROXY) => {
+const resolveTrustProxy = (rawValue) => {
   if (rawValue === undefined || rawValue === null) {
     return DEFAULT_TRUST_PROXY_HOPS;
   }

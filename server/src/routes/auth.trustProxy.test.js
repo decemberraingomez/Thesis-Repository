@@ -84,11 +84,11 @@ const mockActiveAdmin = (t) => {
   });
 };
 
-test('resolveTrustProxy defaults to one hop and coerces numeric overrides', () => {
-  assert.equal(DEFAULT_TRUST_PROXY_HOPS, 1);
-  assert.equal(resolveTrustProxy(undefined), 1);
-  assert.equal(resolveTrustProxy(''), 1);
-  assert.equal(resolveTrustProxy('   '), 1);
+test('resolveTrustProxy defaults to three verified hops and coerces numeric overrides', () => {
+  assert.equal(DEFAULT_TRUST_PROXY_HOPS, 3);
+  assert.equal(resolveTrustProxy(undefined), 3);
+  assert.equal(resolveTrustProxy(''), 3);
+  assert.equal(resolveTrustProxy('   '), 3);
   assert.equal(resolveTrustProxy('1'), 1);
   assert.equal(resolveTrustProxy('0'), 0);
   assert.equal(typeof resolveTrustProxy('2'), 'number');
@@ -103,8 +103,25 @@ test('resolveTrustProxy defaults to one hop and coerces numeric overrides', () =
   );
   assert.throws(
     () => resolveTrustProxy('TRUE'),
-    /Specify an explicit hop count \(e\.g\., 1\) or trusted subnet\./
+    /Specify an explicit hop count \(e\.g\., 3\) or trusted subnet\./
   );
+});
+
+test('resolveTrustProxy(undefined) ignores an exported TRUST_PROXY and stays deterministic', () => {
+  const original = process.env.TRUST_PROXY;
+  process.env.TRUST_PROXY = '0';
+
+  try {
+    assert.equal(resolveTrustProxy(undefined), 3);
+    assert.equal(resolveTrustProxy(''), 3);
+    assert.equal(resolveTrustProxy(process.env.TRUST_PROXY), 0);
+  } finally {
+    if (original === undefined) {
+      delete process.env.TRUST_PROXY;
+    } else {
+      process.env.TRUST_PROXY = original;
+    }
+  }
 });
 
 test('resolves real client IP across one hop and ignores spoofed X-Forwarded-For prefixes', async (t) => {
@@ -162,4 +179,34 @@ test('resolves real client IP across one hop and ignores spoofed X-Forwarded-For
     observedIps[6] === '::ffff:127.0.0.1' || observedIps[6] === '127.0.0.1',
     `expected loopback req.ip without X-Forwarded-For, got ${observedIps[6]}`
   );
+});
+
+test('default TRUST_PROXY=3 resolves the real client across the spoofed, client, Cloudflare, Render chain', async (t) => {
+  mockActiveAdmin(t);
+  const { server, baseUrl, observedIps } = await startTestApp(resolveTrustProxy(undefined));
+
+  t.after(() => {
+    server.close();
+  });
+
+  // Production chain, left to right: spoofed prefix, real client, Cloudflare edge,
+  // Render internal hop. The loopback socket stands in for Render's edge peer, so the
+  // default three trusted hops stop before the spoofed prefix and resolve to the client.
+  const spoofedChains = [
+    '198.51.100.1, 203.0.113.7, 172.70.142.10, 10.0.0.1',
+    '198.51.100.2, 203.0.113.7, 172.70.142.10, 10.0.0.1',
+    '198.51.100.99, 203.0.113.7, 172.70.142.10, 10.0.0.1',
+  ];
+
+  const first = await postLogin(baseUrl, VALID_EMAIL, INVALID_PASSWORD, spoofedChains[0]);
+  assert.equal(first.status, 401);
+
+  const second = await postLogin(baseUrl, VALID_EMAIL, INVALID_PASSWORD, spoofedChains[1]);
+  assert.equal(second.status, 401);
+
+  const third = await postLogin(baseUrl, VALID_EMAIL, INVALID_PASSWORD, spoofedChains[2]);
+  assert.equal(third.status, 429);
+  assert.ok(third.headers.get('retry-after'));
+
+  assert.deepEqual(observedIps, ['203.0.113.7', '203.0.113.7', '203.0.113.7']);
 });

@@ -111,7 +111,7 @@ Run every command from the **project root**, not from inside `server/`.
    ```
    MONGODB_URI=your-mongodb-atlas-connection-string
    PORT=3000
-   TRUST_PROXY=1
+   TRUST_PROXY=0
    ADMIN_EMAIL=admin@example.edu
    ADMIN_PASSWORD=replace-with-strong-bootstrap-password
    ADMIN_NAME=Library Administrator
@@ -123,6 +123,10 @@ Run every command from the **project root**, not from inside `server/`.
    the admin values are used only for the one-time MongoDB bootstrap, and `AUTH_SECRET` is
    mandatory. After the first startup, manage the admin through the app or
    `npm run admin:reset -- <email> <newPassword>`.
+
+   Local development with no reverse proxy uses `TRUST_PROXY=0`, matching `.env.example`.
+   In production behind Render + Cloudflare the code defaults to `TRUST_PROXY=3` when the
+   variable is unset, so no value is needed in the Render dashboard.
 
   `ALLOWED_ORIGINS` is a comma-separated CORS allowlist. Whitespace and trailing slashes
   are normalized. If it is unset or empty, the API falls back to `http://localhost:4200`,
@@ -171,27 +175,42 @@ The API listens on `PORT` from `.env` (defaults to `3000`). Render injects its o
 
 ### Reverse proxy and client IP (`TRUST_PROXY`)
 
-The API assumes one proxy hop, per Render's documentation. `X-Render-Origin-Server:
-Render` and `Server: cloudflare` show that requests traverse Render's edge and
-Cloudflare, but a local header test cannot prove how many of those proxies append to
-`X-Forwarded-For` in production. Because of that assumption, the API sets
-`app.set('trust proxy', 1)` by default (configurable through `TRUST_PROXY`, see
-`server/src/config/trustProxy.js`). Express peels off the one assumed trusted proxy hop
-and resolves `req.ip` to the rightmost `X-Forwarded-For` entry, which is the real client
-IP that Render appends. If both Cloudflare and Render append hops in production,
-`TRUST_PROXY` can be tuned to match the real topology.
+The production topology was verified against the live Render deployment on December 2,
+2026. A one-time probe of `https://thesis-repository.onrender.com` returned this
+`X-Forwarded-For` chain:
+
+```
+203.0.113.7, 172.71.124.44, 10.26.252.59
+```
+
+That is **three** comma-separated entries: the real client IP (`203.0.113.7`, an RFC 5737
+documentation-range placeholder for the tester's public address), the Cloudflare edge
+(`172.71.124.44`), and Render's internal hop (`10.26.252.59`). With `TRUST_PROXY=1`,
+Express only peeled off Render's internal hop and resolved `req.ip` to `10.26.252.59`
+instead of the real client. Counting the observed hops established that
+**`TRUST_PROXY=3`** is required so Express resolves `req.ip` to the first untrusted
+address (the real client IP when 3 proxy hops precede the app). The API therefore defaults
+to `app.set('trust proxy', 3)` (configurable through `TRUST_PROXY`, see
+`server/src/config/trustProxy.js`).
 
 > **Warning:** setting `TRUST_PROXY=0` behind Render's reverse proxy makes `req.ip`
 > resolve to Render's proxy IP, so every client shares a single login rate-limit bucket
 > and 10 failed logins from anyone lock out every user.
 
+> **Fail-open risk:** this setting is only safe while the proxy hop count stays at 3. If a
+> deployment ever drops below 3 hops (for example, a custom domain that bypasses
+> Cloudflare and reaches Render directly), `TRUST_PROXY=3` fails open: Express would treat
+> `X-Forwarded-For[0]` as the client, so an attacker could rotate that header to bypass the
+> login rate limiter.
+
 This is what keeps the login rate limiter safe:
 
-- No client header: Render sends `X-Forwarded-For: <real-client-ip>`, so `req.ip` is
-  `<real-client-ip>`.
-- Client tries to spoof `X-Forwarded-For: 1.2.3.4`: Render appends the real IP, giving
-  `1.2.3.4, <real-client-ip>`. With `trust proxy = 1` Express still selects the
-  rightmost `<real-client-ip>`, so the spoofed prefix is ignored and rotating prefixes
+- No client header: the edge proxies append the real IP, so with three trusted hops
+  `req.ip` is `<real-client-ip>`.
+- Client tries to spoof `X-Forwarded-For: 1.2.3.4`: the proxies append the real IP to
+  the spoofed prefix, giving `1.2.3.4, <real-client-ip>, <cloudflare-edge>,
+  <render-internal>`. With `trust proxy = 3` Express counts from the right and still
+  selects `<real-client-ip>`, so the spoofed prefix is ignored and rotating prefixes
   cannot bypass the limiter.
 - A genuinely different client IP gets its own bucket and is not locked out by another
   client's failed attempts.
@@ -200,7 +219,7 @@ Numeric `TRUST_PROXY` values are coerced to numbers (so `express-rate-limit` nev
 receives a numeric string); named Express presets such as `loopback` are also accepted.
 `TRUST_PROXY=false` maps to `0`, and `TRUST_PROXY=true` is rejected with a descriptive
 configuration error because trusting every proxy allows `X-Forwarded-For` spoofing.
-Only raise the hop count if the proxy topology actually changes. No temporary IP
+Only change the hop count if the proxy topology actually changes. No temporary IP
 diagnostic routes or debug logging are shipped; proxy behavior is covered by the
 automated tests in `server/src/routes/auth.trustProxy.test.js`.
 

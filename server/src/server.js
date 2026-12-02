@@ -23,27 +23,20 @@ const thesisRoutes = require('./routes/theses');
 const app = express();
 const port = Number(process.env.PORT) || 3000;
 
-// Render's documentation describes one edge proxy hop, so this assumes one proxy
-// hop by default: Express then resolves req.ip to the rightmost X-Forwarded-For
-// entry (the real client IP) and ignores client-supplied spoofed prefixes. Traffic
-// may also pass through Cloudflare, so if both Cloudflare and Render append hops in
-// production, raise TRUST_PROXY accordingly. Numeric values are coerced so
-// express-rate-limit always receives a number. TRUST_PROXY=true is rejected because
-// trusting every proxy would allow X-Forwarded-For spoofing.
-app.set('trust proxy', resolveTrustProxy());
+// A live probe of the production Render deployment (https://thesis-repository.onrender.com)
+// observed three X-Forwarded-For hops in front of Express: the real client IP, the
+// Cloudflare edge, and Render's internal hop. With the verified hop count (3) Express
+// resolves req.ip to the first untrusted address (the real client IP when 3 proxy hops
+// precede the app) and ignores client-supplied spoofed prefixes. Numeric values are
+// coerced so express-rate-limit always receives a number.
+// TRUST_PROXY=true is rejected because trusting every proxy would allow X-Forwarded-For
+// spoofing.
+app.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
 app.use(cors(buildCorsOptions(process.env.ALLOWED_ORIGINS)));
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/theses', thesisRoutes);
-
-app.get('/api/proxy-diagnostic-temp', (req, res) => {
-  res.json({
-    ip: req.ip,
-    ips: req.ips,
-    xForwardedFor: req.headers['x-forwarded-for'] || null,
-  });
-});
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });
