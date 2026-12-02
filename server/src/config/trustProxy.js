@@ -14,7 +14,7 @@ const TRUST_ALL_PROXIES_ERROR =
   'Invalid TRUST_PROXY="true": trusting all proxies allows X-Forwarded-For spoofing. ' +
   'Specify an explicit hop count (e.g., 3) or trusted subnet.';
 
-const resolveTrustProxy = (rawValue = process.env.TRUST_PROXY) => {
+const resolveTrustProxy = (rawValue) => {
   if (rawValue === undefined || rawValue === null) {
     return DEFAULT_TRUST_PROXY_HOPS;
   }

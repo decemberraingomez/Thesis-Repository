@@ -107,6 +107,23 @@ test('resolveTrustProxy defaults to three verified hops and coerces numeric over
   );
 });
 
+test('resolveTrustProxy(undefined) ignores an exported TRUST_PROXY and stays deterministic', () => {
+  const original = process.env.TRUST_PROXY;
+  process.env.TRUST_PROXY = '0';
+
+  try {
+    assert.equal(resolveTrustProxy(undefined), 3);
+    assert.equal(resolveTrustProxy(''), 3);
+    assert.equal(resolveTrustProxy(process.env.TRUST_PROXY), 0);
+  } finally {
+    if (original === undefined) {
+      delete process.env.TRUST_PROXY;
+    } else {
+      process.env.TRUST_PROXY = original;
+    }
+  }
+});
+
 test('resolves real client IP across one hop and ignores spoofed X-Forwarded-For prefixes', async (t) => {
   mockActiveAdmin(t);
   const { server, baseUrl, observedIps } = await startTestApp(resolveTrustProxy('1'));

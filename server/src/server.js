@@ -31,7 +31,7 @@ const port = Number(process.env.PORT) || 3000;
 // coerced so express-rate-limit always receives a number.
 // TRUST_PROXY=true is rejected because trusting every proxy would allow X-Forwarded-For
 // spoofing.
-app.set('trust proxy', resolveTrustProxy());
+app.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
 app.use(cors(buildCorsOptions(process.env.ALLOWED_ORIGINS)));
 app.use(express.json());
 

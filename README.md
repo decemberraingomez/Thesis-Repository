@@ -111,7 +111,7 @@ Run every command from the **project root**, not from inside `server/`.
    ```
    MONGODB_URI=your-mongodb-atlas-connection-string
    PORT=3000
-   TRUST_PROXY=3
+   TRUST_PROXY=0
    ADMIN_EMAIL=admin@example.edu
    ADMIN_PASSWORD=replace-with-strong-bootstrap-password
    ADMIN_NAME=Library Administrator
@@ -123,6 +123,10 @@ Run every command from the **project root**, not from inside `server/`.
    the admin values are used only for the one-time MongoDB bootstrap, and `AUTH_SECRET` is
    mandatory. After the first startup, manage the admin through the app or
    `npm run admin:reset -- <email> <newPassword>`.
+
+   Local development with no reverse proxy uses `TRUST_PROXY=0`, matching `.env.example`.
+   In production behind Render + Cloudflare the code defaults to `TRUST_PROXY=3` when the
+   variable is unset, so no value is needed in the Render dashboard.
 
   `ALLOWED_ORIGINS` is a comma-separated CORS allowlist. Whitespace and trailing slashes
   are normalized. If it is unset or empty, the API falls back to `http://localhost:4200`,
